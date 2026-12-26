@@ -21,6 +21,7 @@ import { Ban, BadgeCheck, Beef, CalendarDays, Carrot, Check, ChevronLeft, Chevro
             basique true = produit de placard (huile, épices…), non compté
                     dans le total tant que la personne ne l'ajoute pas
    RECETTE  photo   identifiant Unsplash (ou URL https complète)
+            mealdb  numéro du plat sur TheMealDB (facultatif), affiche le crédit
             tags    clés d'AMBIANCES
             equip   liste de besoins ; chaque besoin liste des appareils
                     interchangeables. [["airfryer","four"],["plaque"]] veut dire
@@ -296,6 +297,90 @@ const RECETTES = [
     ing: [["aubergine", 150], ["courgette", 120], ["mozzarella", 80], ["pulpe", 130], ["baguette", 80], ["huile", 1], ["herbes", 1]],
     etapes: ["Tranche l'aubergine et la courgette, badigeonne d'huile et précuis 10 min à 210 °C.", "Mélange la pulpe avec les herbes, sale et poivre.", "Superpose légumes, sauce et mozzarella dans un plat.", "Enfourne 15 min à 200 °C et sers avec la baguette."],
     af: "Tranches de légumes 8 min à 200 °C, puis le montage 8 min à 180 °C dans un petit plat adapté." },
+
+  // ── Adaptées de TheMealDB (photo + idée du plat) ──────────────────────────
+  // mealdb : numéro du plat, pour le lien vers themealdb.com. Quantités, étapes
+  // et ingrédients sont réécrits pour les produits Lidl ci-dessus.
+  { id: "curry-haricots", nom: "Curry de haricots rouges & riz", photo: "https://www.themealdb.com/images/media/meals/sywrsu1511463066.jpg", mealdb: 52868, temps: 30, tags: ["monde", "healthy", "famille"], equip: [["plaque"]],
+    ing: [["haricots", 125], ["riz", 80], ["pulpe", 200], ["oignon", 0.5], ["ail", 1], ["huile", 1], ["curry", 1.5], ["paprika", 0.5]],
+    etapes: ["Fais fondre l'oignon émincé dans l'huile 6 min à feu doux.", "Ajoute l'ail, le curry et le paprika, remue 1 min.", "Verse la pulpe et les haricots égouttés, laisse mijoter 15 min jusqu'à ce que la sauce épaississe.", "Sers avec le riz cuit à part."] },
+  { id: "shakshuka", nom: "Shakshuka œufs & feta", photo: "https://www.themealdb.com/images/media/meals/g373701551450225.jpg", mealdb: 52963, temps: 25, tags: ["monde", "healthy", "gourmand"], equip: [["plaque"]],
+    ing: [["oeuf", 2], ["pulpe", 200], ["tomate_cerise", 60], ["feta", 40], ["baguette", 80], ["oignon", 0.5], ["ail", 1], ["huile", 1], ["paprika", 1], ["piment", 0.25]],
+    etapes: ["Fais revenir l'oignon et l'ail émincés dans l'huile 5 min avec le paprika et le piment.", "Ajoute les tomates cerises coupées en deux et la pulpe, laisse épaissir 10 min.", "Creuse deux puits, casse un œuf dans chacun, couvre et cuis 5 min : le blanc doit être pris.", "Émiette la feta dessus et sers avec la baguette."] },
+  { id: "pisto-oeufs", nom: "Pisto espagnol aux légumes & œufs", photo: "https://www.themealdb.com/images/media/meals/0nswfe1763279040.jpg", mealdb: 53160, temps: 40, tags: ["healthy", "monde"], equip: [["plaque"]],
+    ing: [["oeuf", 2], ["courgette", 125], ["aubergine", 100], ["poivron", 100], ["pulpe", 150], ["baguette", 80], ["oignon", 0.5], ["ail", 1], ["huile", 1], ["herbes", 1]],
+    etapes: ["Fais fondre l'oignon dans l'huile 6 min, ajoute l'ail et le poivron en dés, couvre 5 min.", "Ajoute la courgette et l'aubergine en petits dés avec les herbes, couvre et cuis 10 min.", "Verse la pulpe et laisse mijoter 12 min.", "Casse les œufs sur les légumes, couvre 5 min et sers avec la baguette."] },
+  { id: "riz-saute-poulet", nom: "Riz sauté au poulet & poivron", photo: "https://www.themealdb.com/images/media/meals/wuyd2h1765655837.jpg", mealdb: 53367, temps: 25, tags: ["proteine", "monde", "famille"], equip: [["plaque"]],
+    ing: [["laniere_poulet", 125], ["riz", 80], ["oeuf", 1], ["poivron", 70], ["carotte", 60], ["oignon", 0.25], ["ail", 1], ["huile", 1], ["soja", 1.5]],
+    etapes: ["Cuis le riz, égoutte-le et étale-le pour qu'il refroidisse.", "Saisis le poulet en petits morceaux 6 min dans la moitié de l'huile, puis réserve-le.", "Fais sauter l'oignon, la carotte et le poivron en petits dés 5 min avec l'ail. Pousse-les sur le côté et brouille l'œuf.", "Ajoute le riz, le poulet et la sauce soja, fais sauter 3 min à feu vif."] },
+  { id: "tomate-oeuf", nom: "Œufs brouillés à la tomate façon chinoise & riz", photo: "https://www.themealdb.com/images/media/meals/rwvw8q1765660071.jpg", mealdb: 53372, temps: 20, tags: ["rapide", "monde", "healthy"], equip: [["plaque"]],
+    ing: [["oeuf", 3], ["tomate_cerise", 125], ["riz", 80], ["ail", 1], ["huile", 1], ["soja", 1]],
+    etapes: ["Lance la cuisson du riz.", "Brouille les œufs battus 1 min dans la moitié de l'huile bien chaude, puis réserve-les encore moelleux.", "Dans la même poêle, fais fondre les tomates coupées en deux avec l'ail 5 min, puis ajoute la sauce soja.", "Remets les œufs 30 s et sers sur le riz."] },
+  { id: "parmentier-poulet", nom: "Parmentier de poulet à la tomate", photo: "https://www.themealdb.com/images/media/meals/uwvxpv1511557015.jpg", mealdb: 52879, temps: 50, tags: ["famille", "gourmand", "proteine"], equip: [["four"], ["plaque"]],
+    ing: [["poulet", 130], ["pdt", 280], ["pulpe", 130], ["carotte", 50], ["emmental", 20], ["creme", 25], ["oignon", 0.5], ["ail", 1], ["huile", 0.5], ["herbes", 1]],
+    etapes: ["Cuis les pommes de terre en morceaux 18 min à l'eau salée, puis écrase-les avec la crème.", "Fais revenir l'oignon, la carotte en dés et l'ail 5 min dans l'huile. Ajoute le poulet en petits morceaux et dore-le 5 min.", "Verse la pulpe et les herbes, laisse mijoter 10 min.", "Mets le poulet dans un plat, couvre de purée et d'emmental, puis enfourne 15 min à 210 °C."] },
+  { id: "poulet-moutarde", nom: "Poulet crémeux à la moutarde & riz", photo: "https://www.themealdb.com/images/media/meals/4htbtm1783803558.jpg", mealdb: 53530, temps: 25, tags: ["gourmand", "proteine", "famille"], equip: [["plaque"]],
+    ing: [["poulet", 150], ["riz", 75], ["creme", 60], ["oignon", 0.5], ["ail", 1], ["moutarde", 2], ["paprika", 0.5], ["huile", 0.5]],
+    etapes: ["Lance le riz. Sale le poulet et frotte-le de paprika.", "Dore-le 5 min de chaque côté dans l'huile, puis réserve-le.", "Fais fondre l'oignon et l'ail dans la même poêle, ajoute la moutarde, la crème et 5 cl d'eau.", "Remets le poulet, couvre 5 min à feu doux jusqu'à ce qu'il soit cuit à cœur, puis sers avec le riz."] },
+  { id: "gallo-pinto", nom: "Gallo pinto, riz sauté aux haricots & œuf", photo: "https://www.themealdb.com/images/media/meals/ytogg31784397116.jpg", mealdb: 53541, temps: 25, tags: ["monde", "healthy", "famille"], equip: [["plaque"]],
+    ing: [["haricots", 125], ["riz", 75], ["oeuf", 1], ["poivron", 70], ["coriandre", 5], ["oignon", 0.5], ["ail", 1], ["huile", 1], ["paprika", 0.5]],
+    etapes: ["Cuis le riz et égoutte-le.", "Fais revenir l'oignon et le poivron en petits dés 6 min dans l'huile avec l'ail et le paprika.", "Ajoute les haricots égouttés puis le riz, fais sauter 4 min.", "Pose un œuf au plat dessus et parsème de coriandre."] },
+  { id: "patatas-bravas", nom: "Patatas bravas & sauce à l'ail", photo: "https://www.themealdb.com/images/media/meals/bvg8sn1763298713.jpg", mealdb: 53172, temps: 40, tags: ["gourmand", "monde", "famille"], equip: [["airfryer", "four"], ["plaque"]],
+    ing: [["pdt", 400], ["pulpe", 150], ["skyr", 100], ["oignon", 0.5], ["ail", 1], ["huile", 1.5], ["paprika", 1], ["piment", 0.5], ["ail_poudre", 0.5]],
+    etapes: ["Coupe les pommes de terre en cubes, enrobe-les des deux tiers de l'huile et enfourne 35 min à 210 °C.", "Fais revenir l'oignon et l'ail dans le reste d'huile, ajoute le paprika, le piment et la pulpe. Laisse épaissir 12 min.", "Mélange le skyr et l'ail en poudre, sale.", "Nappe les pommes de terre de sauce tomate et sers la sauce à l'ail à part."],
+    af: "Cubes de pommes de terre 20 min à 200 °C, en secouant le panier deux fois." },
+  { id: "koshari", nom: "Koshari égyptien riz, lentilles & pois chiches", photo: "https://www.themealdb.com/images/media/meals/4er7mj1598733193.jpg", mealdb: 53027, temps: 35, tags: ["monde", "gourmand", "healthy"], equip: [["plaque"]],
+    ing: [["riz", 45], ["pates", 35], ["lentilles", 90], ["pois_chiches", 60], ["pulpe", 150], ["oignon", 1], ["ail", 1], ["huile", 1.5], ["paprika", 0.5], ["piment", 0.25]],
+    etapes: ["Émince l'oignon et fais-le dorer 12 min dans l'huile jusqu'à ce qu'il soit bien brun. Réserve-en les deux tiers.", "Ajoute l'ail, les épices et la pulpe au reste d'oignon, laisse mijoter 10 min.", "Cuis le riz et les pâtes séparément. Réchauffe les lentilles et les pois chiches égouttés.", "Superpose riz, pâtes, lentilles et pois chiches, nappe de sauce et termine par l'oignon frit."] },
+  { id: "soupe-carotte", nom: "Velouté de carottes épicé & tartines", photo: "https://www.themealdb.com/images/media/meals/jcr46d1614763831.jpg", mealdb: 53047, temps: 30, tags: ["healthy", "famille"], equip: [["plaque"]],
+    ing: [["carotte", 300], ["yaourt_grec", 50], ["baguette", 100], ["coriandre", 5], ["citron", 0.25], ["oignon", 0.5], ["ail", 1], ["huile", 1], ["curry", 1]],
+    etapes: ["Fais revenir l'oignon et l'ail 4 min dans l'huile avec le curry.", "Ajoute les carottes en rondelles et 35 cl d'eau, sale et cuis 20 min à couvert.", "Mixe avec un filet de citron.", "Sers avec le yaourt, la coriandre et la baguette grillée."] },
+  { id: "poivrons-farcis", nom: "Poivrons farcis au riz & haricots rouges", photo: "https://www.themealdb.com/images/media/meals/b66myb1683207208.jpg", mealdb: 53067, temps: 50, tags: ["healthy", "monde", "famille"], equip: [["airfryer", "four"], ["plaque"]],
+    ing: [["poivron", 200], ["riz", 55], ["haricots", 100], ["mais", 50], ["pulpe", 80], ["emmental", 25], ["oignon", 0.5], ["huile", 1], ["paprika", 1]],
+    etapes: ["Coupe le poivron en deux dans la longueur et précuis-le 12 min au four à 200 °C. Cuis le riz.", "Fais revenir l'oignon dans l'huile 4 min, ajoute le paprika, la pulpe, les haricots et le maïs égouttés, puis cuis 5 min.", "Mélange avec le riz et garnis les demi-poivrons. Sers le reste de farce autour.", "Parsème d'emmental et enfourne 15 min."],
+    af: "Demi-poivrons vides 8 min à 180 °C, puis garnis 8 min à 180 °C." },
+  { id: "ratatouille", nom: "Ratatouille & riz", photo: "https://www.themealdb.com/images/media/meals/wrpwuu1511786491.jpg", mealdb: 52908, temps: 45, tags: ["healthy", "famille"], equip: [["plaque"]],
+    ing: [["aubergine", 150], ["courgette", 125], ["poivron", 100], ["pulpe", 150], ["riz", 80], ["oignon", 0.5], ["ail", 1], ["huile", 1.5], ["herbes", 1]],
+    etapes: ["Coupe tous les légumes en dés. Dore l'aubergine et la courgette 8 min dans les deux tiers de l'huile, puis réserve-les.", "Fais fondre l'oignon et le poivron 6 min dans le reste d'huile, ajoute l'ail.", "Remets tous les légumes avec la pulpe et les herbes, couvre et laisse mijoter 20 min.", "Sers avec le riz cuit à part."] },
+  { id: "moussaka", nom: "Moussaka express au bœuf", photo: "https://www.themealdb.com/images/media/meals/ctg8jd1585563097.jpg", mealdb: 53006, temps: 55, tags: ["gourmand", "proteine", "monde"], equip: [["four"], ["plaque"]],
+    ing: [["boeuf", 115], ["aubergine", 150], ["pdt", 150], ["pulpe", 130], ["yaourt_grec", 75], ["parmesan", 15], ["oeuf", 0.5], ["oignon", 0.5], ["huile", 1], ["herbes", 1]],
+    etapes: ["Coupe l'aubergine et les pommes de terre en fines rondelles, badigeonne d'huile et enfourne 20 min à 210 °C.", "Saisis le bœuf avec l'oignon haché, ajoute la pulpe et les herbes, laisse mijoter 12 min.", "Bats le yaourt avec l'œuf et le parmesan, poivre.", "Superpose légumes et viande dans un plat, nappe de yaourt et enfourne 20 min à 190 °C."] },
+  { id: "mac-fajitas", nom: "Mac & cheese au poulet façon fajitas", photo: "https://www.themealdb.com/images/media/meals/qrqywr1503066605.jpg", mealdb: 52818, temps: 25, tags: ["gourmand", "famille", "proteine"], equip: [["plaque"]],
+    ing: [["pates", 90], ["laniere_poulet", 125], ["poivron", 80], ["creme", 50], ["emmental", 30], ["pulpe", 50], ["oignon", 0.5], ["ail", 1], ["huile", 0.5], ["paprika", 1], ["piment", 0.25]],
+    etapes: ["Dore le poulet 6 min dans l'huile avec le paprika et le piment, puis réserve-le.", "Fais revenir l'oignon, le poivron en dés et l'ail 6 min dans la même poêle.", "Cuis les pâtes al dente et garde une petite louche d'eau.", "Ajoute la crème, la pulpe, l'eau de cuisson et l'emmental aux légumes, puis mélange avec les pâtes et le poulet."] },
+  { id: "brochettes-poulet", nom: "Brochettes de poulet au paprika & riz", photo: "https://www.themealdb.com/images/media/meals/3um6il1763794322.jpg", mealdb: 53264, temps: 30, tags: ["proteine", "healthy", "monde"], equip: [["airfryer", "four", "grill", "plaque"], ["plaque"]],
+    ing: [["poulet", 160], ["riz", 75], ["skyr", 60], ["salade", 50], ["citron", 0.5], ["huile", 1], ["paprika", 1.5], ["ail_poudre", 0.5]],
+    etapes: ["Coupe le poulet en cubes et mélange-le avec l'huile, le paprika, l'ail en poudre et la moitié du citron.", "Pique-le sur des brochettes. Lance le riz.", "Cuis les brochettes 12 min à la poêle ou au grill en les tournant, ou 18 min au four à 220 °C.", "Sers avec le riz, la salade et le skyr mélangé au reste de citron."],
+    af: "Brochettes 12 min à 200 °C, en les retournant à mi-cuisson. Choisis des piques qui tiennent dans le panier." },
+  { id: "falafels", nom: "Falafels maison, salade & sauce skyr", photo: "https://www.themealdb.com/images/media/meals/u5e9qq1763795441.jpg", mealdb: 53266, temps: 30, tags: ["healthy", "monde"], equip: [["airfryer", "four", "plaque"]],
+    ing: [["pois_chiches", 160], ["wrap", 1], ["chapelure", 20], ["skyr", 60], ["salade", 60], ["coriandre", 10], ["oeuf", 0.5], ["oignon", 0.25], ["ail", 1], ["huile", 1], ["curry", 0.5]],
+    etapes: ["Égoutte et sèche bien les pois chiches, puis mixe-les grossièrement avec la coriandre, l'oignon, l'ail et le curry.", "Ajoute l'œuf battu et la chapelure, sale et forme des boulettes.", "Dore-les 8 min dans l'huile en les tournant, ou 20 min au four à 210 °C, badigeonnées d'huile.", "Sers avec le wrap réchauffé, la salade et le skyr salé."],
+    af: "Boulettes badigeonnées d'huile 12 min à 190 °C, en les retournant à mi-cuisson." },
+  { id: "poulet-brocoli-potatoes", nom: "Poulet laqué au soja, brocoli rôti & potatoes", photo: "https://www.themealdb.com/images/media/meals/kvbotn1581012881.jpg", mealdb: 52993, temps: 40, tags: ["proteine", "healthy", "famille"], equip: [["airfryer", "four"], ["plaque"]],
+    ing: [["poulet", 150], ["pdt", 280], ["brocoli", 130], ["ail", 1], ["huile", 1.5], ["soja", 1.5], ["paprika", 0.5]],
+    etapes: ["Coupe les pommes de terre en quartiers, enrobe-les des deux tiers de l'huile et du paprika, puis enfourne 35 min à 210 °C.", "Ajoute le brocoli en bouquets sur la plaque pour les 15 dernières minutes.", "Dore le poulet 6 min de chaque côté à la poêle dans le reste d'huile.", "Ajoute l'ail, la sauce soja et 3 cl d'eau, puis laisse réduire en arrosant le poulet."],
+    af: "Quartiers de pommes de terre 20 min à 200 °C, puis brocoli 8 min à 180 °C." },
+  { id: "curry-poulet-pdt", nom: "Curry de poulet aux pommes de terre", photo: "https://www.themealdb.com/images/media/meals/9ya6o71780262651.jpg", mealdb: 53453, temps: 40, tags: ["monde", "proteine", "famille"], equip: [["plaque", "mijoteuse"]],
+    ing: [["poulet", 140], ["pdt", 280], ["pulpe", 150], ["yaourt_grec", 40], ["oignon", 0.5], ["ail", 1], ["huile", 1], ["curry", 1.5], ["paprika", 0.5], ["piment", 0.25]],
+    etapes: ["Fais fondre l'oignon et l'ail 6 min dans l'huile, ajoute les épices et remue 1 min.", "Ajoute le poulet et les pommes de terre en morceaux, puis la pulpe et 10 cl d'eau.", "Couvre et laisse mijoter 25 min, jusqu'à ce que les pommes de terre soient tendres. En mijoteuse, mets tout ensemble 4 h sur fort.", "Hors du feu, ajoute le yaourt et sale."] },
+  { id: "riz-crevettes", nom: "Riz sauté aux crevettes façon thaï", photo: "https://www.themealdb.com/images/media/meals/hblwvg1763478203.jpg", mealdb: 53198, temps: 25, tags: ["monde", "rapide", "proteine"], equip: [["plaque"]],
+    ing: [["crevettes", 100], ["riz", 80], ["oeuf", 1], ["carotte", 60], ["citron", 0.25], ["oignon", 0.5], ["ail", 1], ["huile", 1], ["soja", 1.5], ["piment", 0.25]],
+    etapes: ["Cuis le riz, égoutte-le et étale-le pour qu'il refroidisse.", "Fais sauter l'oignon et la carotte en petits dés 5 min dans l'huile avec l'ail et le piment.", "Ajoute les crevettes 2 min, puis pousse tout sur le côté et brouille l'œuf.", "Ajoute le riz et la sauce soja, fais sauter 3 min et termine par un filet de citron."] },
+  { id: "hachis-boeuf", nom: "Hachis de bœuf gratiné aux pommes de terre", photo: "https://www.themealdb.com/images/media/meals/pvfkz61761595976.jpg", mealdb: 53098, temps: 50, tags: ["famille", "gourmand", "proteine"], equip: [["four"], ["plaque"]],
+    ing: [["boeuf", 115], ["pdt", 300], ["carotte", 70], ["pulpe", 80], ["lait", 40], ["emmental", 20], ["oignon", 0.5], ["huile", 0.5], ["herbes", 1]],
+    etapes: ["Cuis les pommes de terre en morceaux 18 min à l'eau salée, puis écrase-les avec le lait.", "Fais revenir l'oignon et la carotte en petits dés 6 min dans l'huile, ajoute le bœuf et saisis-le en l'émiettant.", "Ajoute la pulpe et les herbes, laisse mijoter 8 min.", "Couvre la viande de purée et d'emmental dans un plat, puis enfourne 15 min à 210 °C."] },
+  { id: "gratin-poulet-champignons", nom: "Gratin poulet, champignons & pommes de terre", photo: "https://www.themealdb.com/images/media/meals/uuuspp1511297945.jpg", mealdb: 52846, temps: 55, tags: ["famille", "gourmand", "proteine"], equip: [["four"], ["plaque"]],
+    ing: [["poulet", 130], ["pdt", 280], ["champignon", 100], ["mais", 40], ["creme", 60], ["oignon", 0.5], ["huile", 1], ["moutarde", 1]],
+    etapes: ["Coupe les pommes de terre en fines rondelles et précuis-les 8 min à l'eau salée.", "Dore le poulet en morceaux 5 min dans la moitié de l'huile, ajoute l'oignon et les champignons, cuis encore 6 min.", "Ajoute la crème, la moutarde et le maïs égoutté, puis verse dans un plat.", "Couvre de rondelles de pommes de terre, badigeonne du reste d'huile et enfourne 25 min à 210 °C."] },
+  { id: "chili-lentilles", nom: "Chili fumé aux lentilles & skyr", photo: "https://www.themealdb.com/images/media/meals/uwxqwy1483389553.jpg", mealdb: 52784, temps: 35, tags: ["healthy", "monde"], equip: [["plaque", "mijoteuse"]],
+    ing: [["lentilles", 200], ["pulpe", 200], ["carotte", 80], ["skyr", 60], ["baguette", 80], ["coriandre", 5], ["oignon", 0.5], ["ail", 1], ["huile", 1], ["paprika", 1.5], ["piment", 0.5]],
+    etapes: ["Fais revenir l'oignon, la carotte en petits dés et l'ail 6 min dans l'huile.", "Ajoute le paprika et le piment, remue 1 min.", "Verse la pulpe, les lentilles égouttées et 10 cl d'eau, laisse mijoter 20 min. En mijoteuse, mets tout ensemble 4 h sur doux.", "Sers avec le skyr, la coriandre et la baguette."] },
+  { id: "salade-pates", nom: "Salade de pâtes thon, mozzarella & tomates", photo: "https://www.themealdb.com/images/media/meals/wvqpwt1468339226.jpg", mealdb: 52777, temps: 15, tags: ["rapide", "famille", "healthy"], equip: [["plaque"]],
+    ing: [["pates", 85], ["thon", 55], ["mozzarella", 60], ["tomate_cerise", 100], ["citron", 0.25], ["huile", 1], ["herbes", 0.5]],
+    etapes: ["Cuis les pâtes al dente, puis rince-les à l'eau froide.", "Coupe les tomates en deux et la mozzarella en dés, égoutte le thon.", "Mélange l'huile, le citron et les herbes, sale et poivre.", "Assemble le tout et sers frais."] },
+  { id: "kedgeree", nom: "Kedgeree, riz au curry, colin & œuf", photo: "https://www.themealdb.com/images/media/meals/utxqpt1511639216.jpg", mealdb: 52887, temps: 30, tags: ["proteine", "healthy", "monde"], equip: [["plaque"]],
+    ing: [["colin", 140], ["riz", 80], ["oeuf", 1], ["coriandre", 5], ["citron", 0.25], ["oignon", 0.5], ["huile", 1], ["curry", 1.5]],
+    etapes: ["Décongèle le colin. Cuis l'œuf 9 min à l'eau bouillante, puis écale-le.", "Fais fondre l'oignon 5 min dans l'huile avec le curry, ajoute le riz et 20 cl d'eau, couvre et cuis 12 min.", "Pose le poisson en morceaux sur le riz pour les 6 dernières minutes, à couvert.", "Émiette-le dans le riz, ajoute l'œuf en quartiers, la coriandre et le citron."] },
 ];
 
 const AMBIANCES = [
@@ -344,7 +429,7 @@ const EQUIPEMENTS = [
 ];
 const JOURS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 
-// Photos : d'abord ce dossier local, puis Unsplash, puis une illustration SVG.
+// Photos : d'abord ce dossier local, puis leur adresse en ligne, puis une illustration SVG.
 const DOSSIER_PHOTOS = "img/";
 const urlPhoto = (photo) => photo.startsWith("http") ? photo : `https://images.unsplash.com/photo-${photo}?auto=format&fit=crop&w=800&h=560&q=70`;
 
@@ -468,7 +553,7 @@ function genererPlan(prefs, achats = {}, favoris = []) {
   for (let essai = 0; essai < 3; essai++) {
     const etat = Array.from({ length: NB_REPAS }, () => alea(vs.length));
     let e = evaluer(etat);
-    const N = 7000;
+    const N = 14000;
     for (let k = 0; k < N; k++) {
       const T = 12 * Math.pow(0.012, k / N), a = alea(NB_REPAS), avantA = etat[a];
       let b = -1, avantB;
@@ -813,7 +898,7 @@ function Fiche({ fiche, prefs, plan, favoris, basculerFavori, changer, placer, f
   const clavier = (e) => {
     if (e.key === "Escape") fermer();
     if (e.key !== "Tab") return;
-    const f = [...ref.current.querySelectorAll("button:not(:disabled)")], a = document.activeElement;
+    const f = [...ref.current.querySelectorAll("button:not(:disabled), a[href]")], a = document.activeElement;
     if (e.shiftKey && (a === f[0] || a === ref.current)) { e.preventDefault(); f[f.length - 1].focus(); }
     else if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
   };
@@ -848,6 +933,7 @@ function Fiche({ fiche, prefs, plan, favoris, basculerFavori, changer, placer, f
         {aAF && blocAF}
         <ol className="space-y-4">{r.etapes.map((e, i) => <li key={i} className="flex gap-3"><span className="num h-8 w-8 shrink-0 rounded-full bg-[#1E5C3A] text-white font-bold flex items-center justify-center">{i + 1}</span><span className="pt-0.5 leading-relaxed">{e}</span></li>)}</ol>
         {!aAF && blocAF}
+        {r.mealdb && <p className="mt-6 text-[15px] text-[#5B6472]">Photo et idée du plat : <a href={`https://www.themealdb.com/meal/${r.mealdb}`} target="_blank" rel="noopener noreferrer" className="font-semibold underline text-[#1E5C3A]">TheMealDB</a>. Recette adaptée aux produits Lidl.</p>}
       </div>
       </div>
       <div className="shrink-0 bg-white border-t border-[#E5E7EB] p-4">
@@ -967,7 +1053,7 @@ function OngletCompte({ prefs, plan, favoris, liste, effacer }) {
         : <button type="button" onClick={() => setSur(true)} className="w-full min-h-[48px] rounded-2xl border border-[#D1D5DB] bg-white font-bold inline-flex items-center justify-center gap-2"><RotateCcw size={18} aria-hidden="true" />Repartir de zéro</button>}
       <Sources liste={liste} />
       <h2 className="mt-7 text-[19px] font-extrabold tracking-tight">À propos</h2>
-      <p className="mt-1 text-[#5B6472] leading-relaxed">LidlPlan est un projet indépendant, sans lien avec Lidl. Photos : Unsplash.</p>
+      <p className="mt-1 text-[#5B6472] leading-relaxed">LidlPlan est un projet indépendant, sans lien avec Lidl. Photos : Unsplash et <a href="https://www.themealdb.com" target="_blank" rel="noopener noreferrer" className="font-semibold underline text-[#1E5C3A]">TheMealDB</a>.</p>
     </div>
   );
 }

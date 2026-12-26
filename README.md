@@ -26,4 +26,4 @@ Chaque produit porte la source et la date de son prix (`src`, `date`) et la sour
 
 Les prix ont pu changer depuis. En cas d'allergie, lis toujours l'emballage.
 
-Projet indépendant, sans lien avec Lidl. Photos : Unsplash.
+Projet indépendant, sans lien avec Lidl. Photos : Unsplash et [TheMealDB](https://www.themealdb.com), qui a aussi inspiré 25 des recettes (champ `mealdb`).
