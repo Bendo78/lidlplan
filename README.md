@@ -6,7 +6,9 @@ Planificateur de repas et de courses pour Lidl France. Neuf questions (foyer, bu
 
 Il faut une connexion Internet : React, Tailwind, Babel, les icônes et la police sont chargés depuis des CDN.
 
-Ouvre `index.html` dans un navigateur.
+En ligne : https://bendo78.github.io/lidlplan/
+
+En local : ouvre `index.html` dans un navigateur.
 
 ## Modifier
 
