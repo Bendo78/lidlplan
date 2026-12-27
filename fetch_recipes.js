@@ -238,6 +238,7 @@ const NOM_ALLERGENE = { gluten: "Gluten", lait: "Lait", oeuf: "Œufs", poisson: 
 const arrondi = (n) => Math.round(n * 100) / 100;
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
+const ETAPES_FR = fs.existsSync(fichier("etapes_fr.json")) ? JSON.parse(fs.readFileSync(fichier("etapes_fr.json"), "utf8")) : {};
 const FR = fs.existsSync(fichier("traductions_fr.json")) ? JSON.parse(fs.readFileSync(fichier("traductions_fr.json"), "utf8")) : {};
 const rejets = { "ingrédient inconnu": 0, "hors sujet (dessert, sauce, boisson)": 0, "conversion douteuse": 0, "accompagnement ou pain, pas un repas": 0, "sans photo": 0, "étapes absentes": 0, doublon: 0 };
 function convertir(b) {
@@ -309,7 +310,8 @@ function semblables(a, b) {
 }
 
 /* ── Traduction ──────────────────────────────────────────────────────────── */
-// Titres : traductions_fr.json (null = recette à écarter). Étapes, et titres absents : DeepL si une clé est fournie.
+// Titres : traductions_fr.json (null = recette à écarter). Étapes : etapes_fr.json. Ce qui manque passe par DeepL si une clé est fournie.
+// Temps, appareils et allergènes restent calculés sur le texte d'origine.
 const memoireDeepl = path.join(CACHE, "deepl.json");
 async function traduire(textes) {
   const memo = fs.existsSync(memoireDeepl) ? JSON.parse(fs.readFileSync(memoireDeepl, "utf8")) : {};
@@ -370,12 +372,12 @@ async function main() {
   }
   if (!gardees.length) { console.error("\nAucune recette obtenue : vérifie ta connexion. Les fichiers existants ne sont pas modifiés."); process.exit(1); }
 
-  const tr = await traduire(gardees.flatMap(({ b }) => [...b.etapes, ...(FR[b.titre] ? [] : [b.titre])]));
+  const tr = await traduire(gardees.flatMap(({ b }) => [...(ETAPES_FR[b.id] ? [] : b.etapes), ...(FR[b.titre] ? [] : [b.titre])]));
   const base = [], extra = {};
   for (const x of gardees) {
-    const { b, r } = x, fr = b.etapes.every((e) => tr(e));
-    base.push(formater(x, FR[b.titre] || tr(b.titre) || cap(b.titre), fr ? b.etapes.map(tr) : b.etapes));
-    extra[b.id] = { lien: b.lien, langue: fr ? "fr" : "en", equip: r.equip, ing: r.ing, tagsTexte: r.tagsTexte, ...(r.repos && { repos: true }), ...(b.photoIllustration && { photoIllustration: true }), vo: b.ingredients.map((i) => `${i.mesure || ""} ${i.nom}`.trim()) };
+    const { b, r } = x, etapes = ETAPES_FR[b.id] || (b.etapes.every((e) => tr(e)) ? b.etapes.map(tr) : null);
+    base.push(formater(x, FR[b.titre] || tr(b.titre) || cap(b.titre), etapes || b.etapes));
+    extra[b.id] = { lien: b.lien, langue: etapes ? "fr" : "en", equip: r.equip, ing: r.ing, tagsTexte: r.tagsTexte, ...(r.repos && { repos: true }), ...(b.photoIllustration && { photoIllustration: true }), vo: b.ingredients.map((i) => `${i.mesure || ""} ${i.nom}`.trim()) };
   }
   const off = option("--off") ? await produitsOFF() : {};
   const publiques = base.filter((r) => !NON_REDISTRIBUABLES.includes(r.source));
@@ -397,7 +399,7 @@ async function main() {
   const m = Object.entries(manquants).sort((a, b) => b[1] - a[1]);
   if (m.length) console.log(`\nIngrédients inconnus les plus fréquents (à ajouter dans lidl_dictionnaire.js) :\n  ${m.slice(0, option("--tout") ? 999 : 15).map(([n, c]) => `${n} (${c})`).join(", ")}`);
   const anglais = gardees.filter(({ b }) => extra[b.id].langue === "en").length, titres = gardees.filter(({ b }) => !FR[b.titre] && !tr(b.titre));
-  if (anglais) console.log(`\n${anglais} recettes ont leurs étapes en anglais${DEEPL_API_KEY ? "" : " : ajoute DEEPL_API_KEY dans .env pour les traduire"}.`);
+  if (anglais) console.log(`\n${anglais} recettes ont leurs étapes en anglais${DEEPL_API_KEY ? "" : " : ajoute-les dans etapes_fr.json, ou DEEPL_API_KEY dans .env"}.`);
   if (titres.length) { console.log(`${titres.length} titres non traduits.`); if (option("--titres")) console.log(titres.map(({ b }) => b.titre).join("\n")); }
   if (off && Object.keys(off).length) console.log(`${Object.keys(off).length} ingrédients associés à un produit Lidl d'Open Food Facts.`);
   if (echecs) console.log(`${echecs} appels ont échoué : relance le script, le cache évite de tout refaire.`);

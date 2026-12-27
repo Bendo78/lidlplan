@@ -41,7 +41,7 @@ Il garde les réponses dans `.cache_recettes/`, donc un second lancement prend q
 
 - `lidl_dictionnaire.js` : ingrédients anglais, produits et prix ajoutés pour cette base. **Ces prix sont estimés.** Une recette dont un ingrédient est inconnu est écartée ; le script liste les ingrédients à ajouter.
 - `traductions_fr.json` : titres français. `null` écarte la recette.
-- Les étapes restent en anglais sans `DEEPL_API_KEY`.
+- `etapes_fr.json` : étapes en français, résumées et reformulées. Elles ne répètent pas les quantités, que l'app affiche par personne. Une nouvelle recette absente de ce fichier passe par DeepL si `DEEPL_API_KEY` est renseignée, sinon ses étapes restent en anglais.
 - Le tag « Végétarien » veut dire sans viande ni poisson. Le régime « Végétarien » est plus strict : il exclut aussi les fromages à présure animale, comme dans l'app.
 
 ### La base dans l'app
