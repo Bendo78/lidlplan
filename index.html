@@ -17,9 +17,12 @@
 <script>window.react = window.React;</script>
 <script src="https://unpkg.com/lucide-react@0.460.0/dist/umd/lucide-react.js"></script>
 <script src="https://unpkg.com/@babel/standalone@7.26.4/babel.min.js"></script>
+<script src="recettes.js?v=712f9151"></script>
 <script type="text/babel" data-presets="react">
 const { useEffect, useMemo, useRef, useState } = React;
 const { Ban, BadgeCheck, Beef, CalendarDays, Carrot, Check, ChevronLeft, ChevronRight, Clock, Coffee, CookingPot, Copy, Croissant, Download, Dumbbell, Fish, Flame, Globe, Heart, Info, Leaf, LoaderCircle, Microwave, Milk, MilkOff, Minus, Package, Plus, RefreshCw, RotateCcw, Salad, Search, ShoppingBasket, SlidersHorizontal, Snowflake, Store, Trash2, TriangleAlert, User, Users, Utensils, WheatOff, Wind, Zap } = LucideReact;
+const base = window.LIDLPLAN_BASE || [];
+const extra = window.LIDLPLAN_EXTRA || { produits: [], recettes: {} };
 
 /* ════════════════════════════════════════════════════════════════════════════
    0. CLÉS D'API — à remplir si tu veux brancher d'autres sources de recettes
@@ -68,6 +71,8 @@ const API_SERVEUR = ""; // exemple : "https://mon-serveur.fr/recettes"
             ing     [id produit, quantité pour UNE personne]
             af      variante Air fryer (facultatif)
    Fruits et légumes vendus au kilo : prix calculé sur le poids moyen indiqué.
+   La grande base (recipes_lidl_db.json, faite par fetch_recipes.js) s'ajoute à
+   ces données à la fin de cette partie.
    Clés d'API et serveur d'import : voir la partie « 3. IMPORT DE RECETTES ».
    Quand Ciqual donne « < 0,5 », la valeur retenue est la moitié du seuil.
    ════════════════════════════════════════════════════════════════════════════ */
@@ -592,6 +597,22 @@ const MOMENTS = ["Matin", "Midi", "Soir"];
 const DOSSIER_PHOTOS = "img/";
 const urlPhoto = (photo) => photo.startsWith("http") ? photo : `https://images.unsplash.com/photo-${photo}?auto=format&fit=crop&w=800&h=560&q=70`;
 
+// ── Grande base : fichiers écrits par « node fetch_recipes.js » ──
+// Ingrédients que la base demande en plus (paquets, prix, allergènes)
+PRODUITS.push(...extra.produits.filter((p) => !PRODUITS.some((x) => x.id === p.id)));
+const TAGS_BASE = { "Rapide": "rapide", "Protéiné": "proteine", "Gourmand": "gourmand", "Healthy": "healthy", "En famille": "famille" };
+const NOMS_SOURCES = { themealdb: "TheMealDB", dummyjson: "DummyJSON", basedcooking: "based.cooking", spoonacular: "Spoonacular", edamam: "Edamam" };
+// Plats TheMealDB déjà adaptés à la main ci-dessus : { "themealdb-52868": "curry-haricots" }
+const DEJA_ADAPTES = Object.fromEntries(RECETTES.filter((r) => r.mealdb).map((r) => [`themealdb-${r.mealdb}`, r.id]));
+RECETTES.push(...base.filter((r) => !DEJA_ADAPTES[r.id] && extra.recettes[r.id]).map((r) => ({
+  ...extra.recettes[r.id], // ing, equip, tagsTexte, lien, langue des étapes, vo
+  id: r.id, source: "api", origine: NOMS_SOURCES[r.source] || r.source, nom: r.nom, nomFr: true, photo: r.image, temps: r.temps_prep_min, etapes: r.etapes,
+  tags: [...r.tags.map((t) => TAGS_BASE[t]).filter(Boolean), ...(["Française", "Internationale"].includes(r.cuisine) ? [] : ["monde"])].slice(0, 3),
+  ...(r.type_repas === "petit-dejeuner" && { repas: "matin" }),
+  // DummyJSON donne ses propres calories ; ailleurs l'app les calcule depuis les ingrédients
+  ...(r.source === "dummyjson" && { nut: { kcal: r.calories, p: r.proteines_g, g: r.glucides_g, l: r.lipides_g } }),
+})));
+
 /* ═══════════════════════════ FIN DES DONNÉES ═══════════════════════════════ */
 
 /* ════════════════════════════════════════════════════════════════════════════
@@ -931,10 +952,24 @@ function lireEtapes(texte) {
   }
   return l;
 }
-function estimerTemps(texte) {
-  let t = 5;
-  for (const m of texte.toLowerCase().matchAll(/(\d+)(?:\s*(?:-|–|to)\s*(\d+))?\s*(hours?|hrs?|minutes?|mins?)\b/g)) t += +(m[2] || m[1]) * (m[3].startsWith("h") ? 60 : 1);
-  return Math.max(10, Math.round(t / 5) * 5);
+// Temps total : préparation des ingrédients, durées écrites dans les étapes, et un temps
+// type pour chaque cuisson citée sans durée. Le repos de plusieurs heures est à part (REPOS).
+const REPOS = /overnight|the (day|night) before|(few|several|couple of|\d+|two|three|four|six|eight|twelve|twenty-four)(\s*(-|–|to)\s*\d+)? hours? [^.]{0,20}(fridge|before)|(marinat|chill|refrigerat|soak|rest\b|rise|leave)[^.]{0,60}(overnight|hours)|(overnight|hours)[^.]{0,40}(marinat|chill|refrigerat|soak)/i;
+const NOMBRES = { "half an": ".5", "half a": ".5", an: "1", one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", eight: "8", ten: "10", fifteen: "15", twenty: "20", thirty: "30", forty: "40" };
+function estimerTemps(texte, nbIngredients = 8) {
+  const phrases = texte.toLowerCase().replace(/[½¼¾⅓⅔]/g, (c) => FRACTIONS[c]).replace(/(\d) +1\/2\b/g, "$1.5")
+    .replace(/\b(half an?|an|one|two|three|four|five|six|eight|ten|fifteen|twenty|thirty|forty)(?=( more| further| additional)? (hours?|minutes?|mins?)\b)/g, (m) => NOMBRES[m]).split(/[.!?;](?!\d)\s*/);
+  let ecrit = 0, estime = 0;
+  for (const p of phrases) {
+    if (REPOS.test(p)) continue;
+    let t = 0;
+    for (const m of p.matchAll(/(\d*\.?\d+)(?:\s*(?:-|–|to|or)\s*(\d*\.?\d+))?[\s-]*(?:more |further |additional )?(hours?|hrs?|minutes?|mins?)\b/g)) t += +(m[2] || m[1]) * (m[3].startsWith("h") ? 60 : 1);
+    if (t) ecrit += t;
+    else if (/\b(bake|roast)\b/.test(p) && !/\b(tray|sheet|tin|dish|powder|soda)\b/.test(p)) estime += 25;
+    else if (/\b(simmer|braise|stew)\b/.test(p) || /\b(cook|boil)\b.*\b(until|till)\b.*\b(tender|soft|done|cooked)/.test(p)) estime += 12;
+    else if (/\b(cook|boil|fry|saute|sauté|brown|grill|toast|melt)\b/.test(p)) estime += 4;
+  }
+  return Math.max(10, Math.round((3 + Math.min(nbIngredients, 15) + ecrit + Math.min(estime, 40)) / 5) * 5);
 }
 
 // Recette brute → recette LidlPlan, ou null si elle n'est pas exploitable.
@@ -970,11 +1005,12 @@ function enrichirLidl(b) {
 
   const r = {
     id: `api-${b.id}`, source: "api", nom: b.titre, photo: /^https:\/\//.test(b.photo || "") ? b.photo : "", lien: b.lien, langue: b.langue || "en",
-    temps: b.temps || estimerTemps(b.etapes.join(" ")), ing, etapes: b.etapes,
+    temps: b.temps || estimerTemps(b.etapes.join(" "), b.ingredients.length), ing, etapes: b.etapes,
     tagsTexte: [...new Set(ALERTES.filter(([m]) => m.test(texte)).flatMap(([, t]) => t))],
     vo: b.ingredients.filter((x) => x.nom).map((x) => `${(x.mesure || "").trim()} ${x.nom}`.trim()),
   };
   if (b.matin) r.repas = "matin";
+  if (REPOS.test(b.etapes.join(" "))) r.repos = true;
   if (b.nut) r.nut = b.nut;
   // Appareils déduits des étapes
   const four = /\b(oven|bake|baked|roast|roasted|roasting)\b/.test(texte), plaque = /\b(pan|fry|fried|boil|boiling|simmer|saute|sauté|wok|skillet|saucepan|heat|griddle|hob)\b/.test(texte);
@@ -983,7 +1019,7 @@ function enrichirLidl(b) {
   // Garde-fou : une conversion ratée donne des chiffres absurdes, on écarte
   if (v.kcal < (b.matin ? 150 : 250) || v.kcal > 1100 || v.prix > 7 || r.temps > 150 || (cumul.sucre || 0) / portions > 40) return null;
   const legumes = ing.reduce((s, [id, q]) => s + (P[id].rayon === "legumes" ? q * (P[id].poids || 1) : 0), 0);
-  r.tags = [r.temps <= 25 && "rapide", v.p >= (b.matin ? 15 : 30) && "proteine", legumes >= (b.matin ? 80 : 180) && v.kcal < 650 && "healthy", !b.matin && "monde", v.l > v.kcal * 0.045 && "gourmand"].filter(Boolean).slice(0, 3);
+  r.tags = [r.temps <= 25 && !r.repos && "rapide", v.p >= (b.matin ? 15 : 30) && "proteine", legumes >= (b.matin ? 80 : 180) && v.kcal < 650 && "healthy", !b.matin && "monde", v.l > v.kcal * 0.045 && "gourmand"].filter(Boolean).slice(0, 3);
   if (!r.tags.length) r.tags = ["gourmand"];
   return r;
 }
@@ -1069,7 +1105,7 @@ const recipeService = {
   /* Renvoie toujours un résultat, jamais d'erreur :
      { importees: recettes API compatibles, secours: recettes locales, panne: bool } */
   async chercher({ matin, texte = "", prefs, plan }) {
-    const connus = new Set([...(texte ? [] : this.lues), ...CATALOGUE.map((r) => String(r.mealdb || r.id.replace(/^api-/, "")))]);
+    const connus = new Set([...(texte ? [] : this.lues), ...CATALOGUE.map((r) => String(r.mealdb || r.id.replace(/^(api|themealdb)-/, "")))]);
     const actifs = Object.values(FOURNISSEURS).filter((f) => f.actif());
     const rep = await Promise.allSettled(actifs.map((f) => f.chercher({ matin, texte, prefs, connus })));
     const brutes = rep.flatMap((x) => x.status === "fulfilled" ? x.value : []);
@@ -1081,11 +1117,11 @@ const recipeService = {
       try { r = enrichirLidl(b); } catch (_) { /* recette mal formée : ignorée */ }
       if (r && estCompatible(r, prefs) && !importees.some((x) => x.id === r.id)) importees.push(r);
     }
-    // Secours : recettes locales compatibles, absentes du plan
+    // Recettes locales compatibles, absentes du plan : en secours, ou quand on cherche un mot
     const mot = sansAccent(texte.trim());
-    const local = importees.length >= 3 ? [] : melanger(RECETTES.filter((r) => estMatin(r) === matin && estCompatible(r, prefs) && !plan.includes(r.id)));
+    const local = !mot && importees.length >= 3 ? [] : melanger(RECETTES.filter((r) => estMatin(r) === matin && estCompatible(r, prefs) && !plan.includes(r.id)));
     const trouves = mot ? local.filter((r) => sansAccent(`${r.nom} ${r.ing.map(([id]) => P[id].nom).join(" ")}`).includes(mot)) : local;
-    return { importees, secours: trouves.slice(0, 5 - importees.length), panne: rep.every((x) => x.status === "rejected") };
+    return { importees, secours: trouves.slice(0, mot ? 20 : 5 - importees.length), total: mot ? trouves.length : 0, panne: rep.every((x) => x.status === "rejected") };
   },
 };
 
@@ -1326,6 +1362,9 @@ function Generation({ onFini }) {
 }
 
 /* ── Onglet Plan ─────────────────────────────────────────────────────────── */
+// La base a des titres français, même quand les étapes sont en anglais
+const langueNom = (r) => r.nomFr ? undefined : r.langue;
+
 function LigneRecette({ v, sur, onClick }) {
   const r = v.recette;
   return (
@@ -1333,7 +1372,7 @@ function LigneRecette({ v, sur, onClick }) {
       <Photo recette={r} className="w-[118px] shrink-0 self-stretch min-h-[132px]" />
       <span className="flex-1 min-w-0 p-3 flex flex-col">
         {sur && <span className="text-[13px] font-semibold text-[#5B6472]">{sur}</span>}
-        <span lang={r.langue} className="font-bold text-[16px] leading-tight">{r.nom}</span>
+        <span lang={langueNom(r)} className="font-bold text-[16px] leading-tight">{r.nom}</span>
         <span className="mt-1.5 flex flex-wrap gap-1">{r.source === "api" && <span className="rounded-full bg-[#DCE9F7] text-[#003F87] text-[13px] font-semibold px-2">API</span>}{r.tags.slice(0, 2).map((t) => <span key={t} className="rounded-full bg-[#EDF5EF] text-[#1E5C3A] text-[13px] font-semibold px-2">{TAG_COURT[t]}</span>)}</span>
         <span className="mt-auto pt-2 flex items-center gap-3 text-[14px] text-[#5B6472] num">
           <span className="inline-flex items-center gap-1"><Clock size={14} aria-hidden="true" />{r.temps} min</span>
@@ -1438,8 +1477,8 @@ function Fiche({ fiche, prefs, plan, favoris, basculerFavori, changer, placer, f
       <div key={r.id} className="entree px-4 pt-5 pb-10">
         <div>
           {fiche.creneau != null && <p className="text-[15px] font-semibold text-[#5B6472]">{nomCreneau(fiche.creneau)}</p>}
-          <h1 lang={r.langue} className="text-[30px] leading-[1.1] font-extrabold tracking-tight">{r.nom}</h1>
-          <p className="mt-2.5 flex flex-wrap gap-1.5"><span className={`rounded-full text-[14px] font-semibold px-2.5 py-0.5 ${api ? "bg-[#DCE9F7] text-[#003F87]" : "bg-[#F3F4F6] text-[#374151]"}`}>Source : {api ? "API" : "LidlPlan"}</span>{r.tags.map((t) => <span key={t} className="rounded-full bg-[#EDF5EF] text-[#1E5C3A] text-[14px] font-semibold px-2.5 py-0.5">{TAG_COURT[t]}</span>)}</p>
+          <h1 lang={langueNom(r)} className="text-[30px] leading-[1.1] font-extrabold tracking-tight">{r.nom}</h1>
+          <p className="mt-2.5 flex flex-wrap gap-1.5"><span className={`rounded-full text-[14px] font-semibold px-2.5 py-0.5 ${api ? "bg-[#DCE9F7] text-[#003F87]" : "bg-[#F3F4F6] text-[#374151]"}`}>Source : {api ? r.origine || "API" : "LidlPlan"}</span>{r.tags.map((t) => <span key={t} className="rounded-full bg-[#EDF5EF] text-[#1E5C3A] text-[14px] font-semibold px-2.5 py-0.5">{TAG_COURT[t]}</span>)}</p>
         </div>
         <dl className={`${CARTE} mt-5 grid grid-cols-3 num`}>
           {[["Calories", Math.round(v.kcal), "kcal"], ["Protéines", Math.round(v.p), "g"], ["Glucides", Math.round(v.g), "g"], ["Lipides", Math.round(v.l), "g"], ["Prix par part", euros(v.prix), ""], ["Temps", r.temps, "min"]].map(([k, val, u], i) => (
@@ -1451,12 +1490,13 @@ function Fiche({ fiche, prefs, plan, favoris, basculerFavori, changer, placer, f
           <li className="py-3 text-[#5B6472]">Sel et poivre</li>
         </ul>
         <h2 className="mt-7 mb-3 text-[22px] font-extrabold tracking-tight">Préparation</h2>
-        {anglais && <p className="mb-4 rounded-2xl bg-[#DCE9F7] p-4 text-[15px] leading-relaxed">Les étapes viennent de l'API, en anglais. <a href={`https://translate.google.com/?sl=en&tl=fr&op=translate&text=${encodeURIComponent(r.etapes.join("\n").slice(0, 3000))}`} target="_blank" rel="noopener noreferrer" className="font-semibold underline text-[#003F87]">Les traduire en français</a></p>}
+        {anglais && <p className="mb-4 rounded-2xl bg-[#DCE9F7] p-4 text-[15px] leading-relaxed">Les étapes de cette recette sont en anglais. <a href={`https://translate.google.com/?sl=en&tl=fr&op=translate&text=${encodeURIComponent(r.etapes.join("\n").slice(0, 3000))}`} target="_blank" rel="noopener noreferrer" className="font-semibold underline text-[#003F87]">Les traduire en français</a></p>}
+        {r.repos && <p className="mb-4 flex gap-2 rounded-2xl bg-[#FEF9C3] p-3.5 text-[15px] leading-snug text-[#5F4500]"><Clock size={18} className="shrink-0 mt-0.5" aria-hidden="true" /><span>À commencer à l'avance : cette recette demande plusieurs heures de repos ou de trempage, non comptées dans le temps.</span></p>}
         {aAF && blocAF}
         <ol lang={r.langue} className="space-y-4">{r.etapes.map((e, i) => <li key={i} className="flex gap-3"><span className="num h-8 w-8 shrink-0 rounded-full bg-[#1E5C3A] text-white font-bold flex items-center justify-center">{i + 1}</span><span className="pt-0.5 leading-relaxed">{e}</span></li>)}</ol>
         {!aAF && blocAF}
         {api && <div className="mt-6 text-[15px] text-[#5B6472] leading-relaxed">
-          <p>{r.lien ? <a href={r.lien} target="_blank" rel="noopener noreferrer" className="font-semibold underline text-[#1E5C3A]">Voir la recette d'origine</a> : "Recette importée"}. Portions, temps et prix sont estimés par LidlPlan, avec les produits Lidl les plus proches. En cas d'allergie, relis la recette d'origine.</p>
+          <p>{r.lien ? <a href={r.lien} target="_blank" rel="noopener noreferrer" className="font-semibold underline text-[#1E5C3A]">Voir la recette d'origine</a> : "Recette importée"}. Portions, temps et prix sont estimés par LidlPlan, avec les produits Lidl les plus proches. En cas d'allergie, relis la recette d'origine.{r.photoIllustration ? " La photo est une illustration, pas celle du plat." : ""}</p>
           <details className="mt-3"><summary className="min-h-[44px] flex items-center font-semibold text-[#1E5C3A] cursor-pointer">Ingrédients d'origine</summary><ul lang={r.langue} className="mt-1 list-disc pl-5">{r.vo.map((x, i) => <li key={i}>{x}</li>)}</ul></details>
         </div>}
         {r.mealdb && <p className="mt-6 text-[15px] text-[#5B6472]">Photo et idée du plat : <a href={`https://www.themealdb.com/meal/${r.mealdb}`} target="_blank" rel="noopener noreferrer" className="font-semibold underline text-[#1E5C3A]">TheMealDB</a>. Recette adaptée aux produits Lidl.</p>}
@@ -1575,7 +1615,7 @@ function ImportRecettes({ prefs, plan, importees, matinDepart, ajouter, retirer,
             : res.panne ? <b>La source en ligne ne répond pas pour le moment.</b> : <b>Aucune nouvelle recette en ligne ne passe tes filtres.</b>}{!neuves && !res.secours.length && " Essaie un autre mot ou l'autre type de repas."}</p>}
         </div>
         {neuves > 0 && <div className="mt-3">{lignes(res.importees)}</div>}
-        {res && res.secours.length > 0 && <section className="mt-6"><h2 className="mb-2.5 text-[19px] font-extrabold tracking-tight">Aussi dans LidlPlan</h2>{lignes(res.secours)}</section>}
+        {res && res.secours.length > 0 && <section className="mt-6"><h2 className="mb-2.5 text-[19px] font-extrabold tracking-tight">{neuves > 0 ? "Aussi dans LidlPlan" : "Dans LidlPlan"}{res.total > res.secours.length ? ` : ${res.secours.length} recettes sur ${res.total}` : ""}</h2>{lignes(res.secours)}</section>}
         {anciennes.length > 0 && <section className="mt-7"><h2 className="mb-2.5 text-[19px] font-extrabold tracking-tight">Déjà importées</h2>
           <ul className={`${CARTE} divide-y divide-[#E5E7EB]`}>{anciennes.map((r) => <li key={r.id} className="pl-4 pr-2 py-1.5 flex items-center gap-2"><button type="button" onClick={() => ouvrir({ id: r.id })} lang={r.langue} className="flex-1 min-w-0 min-h-[44px] text-left font-semibold leading-snug">{r.nom}</button>{plan.includes(r.id) ? <span className="px-2 text-[14px] text-[#5B6472]">Dans ton plan</span> : <button type="button" onClick={() => retirer(r.id)} aria-label={`Retirer ${r.nom}`} className="h-11 w-11 flex items-center justify-center text-[#5B6472]"><Trash2 size={19} aria-hidden="true" /></button>}</li>)}</ul></section>}
       </main>
@@ -1609,7 +1649,7 @@ function Sources({ liste }) {
       {parts.length > 0 && <><p className="mt-1 mb-3 text-[#5B6472] leading-relaxed">Les prix de ta liste actuelle, par source :</p>
         <ul className={`${CARTE} divide-y divide-[#E5E7EB] px-4`}>{parts.map((x) => <li key={x.k} className="py-3 flex justify-between gap-4"><span className="leading-snug">{x.url ? <a href={x.url} target="_blank" rel="noopener noreferrer" className={lien}>{x.nom}</a> : x.nom}</span><b className="num whitespace-nowrap">{euros(x.prix)}</b></li>)}</ul></>}
       <p className="mt-3 text-[#5B6472] leading-relaxed">La date de chaque prix est dans la liste de courses. Les fruits et légumes au kilo sont calculés sur un poids moyen : leur prix change souvent.</p>
-      <p className="mt-3 text-[#5B6472] leading-relaxed">Calories et macros : table <a href="https://ciqual.anses.fr" target="_blank" rel="noopener noreferrer" className={lien}>Ciqual 2025 de l'Anses</a> pour les produits bruts, étiquettes de produits Lidl sur <a href="https://fr.openfoodfacts.org" target="_blank" rel="noopener noreferrer" className={lien}>Open Food Facts</a> pour le reste. Sont estimés : {PRODUITS.filter((p) => p.nut === "estime").map((p) => p.nom.toLowerCase()).join(", ")}. En cas d'allergie, lis toujours l'emballage.</p>
+      <p className="mt-3 text-[#5B6472] leading-relaxed">Calories et macros : table <a href="https://ciqual.anses.fr" target="_blank" rel="noopener noreferrer" className={lien}>Ciqual 2025 de l'Anses</a> pour les produits bruts, étiquettes de produits Lidl sur <a href="https://fr.openfoodfacts.org" target="_blank" rel="noopener noreferrer" className={lien}>Open Food Facts</a> pour le reste. Pour {PRODUITS.filter((p) => p.nut === "estime").length} produits sur {PRODUITS.length}, ces valeurs sont estimées. En cas d'allergie, lis toujours l'emballage.</p>
     </>
   );
 }
@@ -1626,7 +1666,7 @@ function OngletCompte({ prefs, plan, favoris, liste, effacer }) {
         : <button type="button" onClick={() => setSur(true)} className="w-full min-h-[48px] rounded-2xl border border-[#D1D5DB] bg-white font-bold inline-flex items-center justify-center gap-2"><RotateCcw size={18} aria-hidden="true" />Repartir de zéro</button>}
       <Sources liste={liste} />
       <h2 className="mt-7 text-[19px] font-extrabold tracking-tight">À propos</h2>
-      <p className="mt-1 text-[#5B6472] leading-relaxed">LidlPlan est un projet indépendant, sans lien avec Lidl. Photos : Unsplash et <a href="https://www.themealdb.com" target="_blank" rel="noopener noreferrer" className="font-semibold underline text-[#1E5C3A]">TheMealDB</a>.</p>
+      <p className="mt-1 text-[#5B6472] leading-relaxed">LidlPlan est un projet indépendant, sans lien avec Lidl. Photos : Unsplash, <a href="https://www.themealdb.com" target="_blank" rel="noopener noreferrer" className="font-semibold underline text-[#1E5C3A]">TheMealDB</a>, DummyJSON et <a href="https://based.cooking" target="_blank" rel="noopener noreferrer" className="font-semibold underline text-[#1E5C3A]">based.cooking</a>.</p>
     </div>
   );
 }
@@ -1643,6 +1683,11 @@ function lireEtat(fourni) {
   const s = { ...ETAT_VIDE, ...e, prefs: { ...PREFS_DEFAUT, ...e.prefs } };
   // Les recettes importées rejoignent le catalogue avant toute vérification
   s.importees = (Array.isArray(s.importees) ? s.importees : []).filter((r) => r && r.id && Array.isArray(r.ing) && r.ing.every(([id]) => P[id]));
+  // Un plat importé avant l'arrivée de la grande base y est peut-être : on garde celui de la base
+  const dansBase = (id) => { const b = String(id).replace(/^api-/, "themealdb-"), x = DEJA_ADAPTES[b] || b; return x !== id && R[x] ? x : id; };
+  s.plan = s.plan.map((id) => id && dansBase(id));
+  s.favoris = [...new Set(s.favoris.map(dansBase))];
+  s.importees = s.importees.filter((r) => dansBase(r.id) === r.id);
   chargerImportees(s.importees);
   if (s.phase === "import") s.phase = "app";
   // Plan d'avant les petits-déjeuners (14 cases) : on le garde tel quel et on propose les matins
