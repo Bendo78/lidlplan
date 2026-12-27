@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LidlPlan</title>
-<meta name="claude:search" content="Planificateur de repas et de courses pour les clients de Lidl France. On répond à neuf questions (budget, foyer, régime, goûts, équipement), puis la page compose 14 repas, affiche chaque recette et regroupe la liste de courses par rayon avec le total estimé. Interface mobile crème et vert forêt, avec photos de plats. Aussi appelé meal planner, menu de la semaine ou batch cooking à petit budget.">
+<meta name="claude:search" content="Planificateur de repas et de courses pour les clients de Lidl France. On répond à neuf questions (budget, foyer, régime, goûts, équipement), puis la page compose la semaine (petits-déjeuners, midis et soirs), affiche chaque recette et regroupe la liste de courses par rayon avec le total estimé. Interface mobile crème et vert forêt, avec photos de plats. Aussi appelé meal planner, menu de la semaine ou batch cooking à petit budget.">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
@@ -19,7 +19,25 @@
 <script src="https://unpkg.com/@babel/standalone@7.26.4/babel.min.js"></script>
 <script type="text/babel" data-presets="react">
 const { useEffect, useMemo, useRef, useState } = React;
-const { Ban, BadgeCheck, Beef, CalendarDays, Carrot, Check, ChevronLeft, ChevronRight, Clock, CookingPot, Copy, Croissant, Dumbbell, Fish, Flame, Globe, Heart, Info, Leaf, Microwave, Milk, MilkOff, Minus, Package, Plus, RefreshCw, RotateCcw, Salad, Search, ShoppingBasket, SlidersHorizontal, Snowflake, Store, TriangleAlert, User, Users, Utensils, WheatOff, Wind, Zap } = LucideReact;
+const { Ban, BadgeCheck, Beef, CalendarDays, Carrot, Check, ChevronLeft, ChevronRight, Clock, Coffee, CookingPot, Copy, Croissant, Download, Dumbbell, Fish, Flame, Globe, Heart, Info, Leaf, LoaderCircle, Microwave, Milk, MilkOff, Minus, Package, Plus, RefreshCw, RotateCcw, Salad, Search, ShoppingBasket, SlidersHorizontal, Snowflake, Store, Trash2, TriangleAlert, User, Users, Utensils, WheatOff, Wind, Zap } = LucideReact;
+
+/* ════════════════════════════════════════════════════════════════════════════
+   0. CLÉS D'API — à remplir si tu veux brancher d'autres sources de recettes
+   ────────────────────────────────────────────────────────────────────────────
+   ATTENTION : ce fichier est public une fois le site en ligne. Toute clé écrite
+   ici est lisible par n'importe qui. "1" est la clé de test ouverte à tous de
+   TheMealDB. Une clé Spoonacular ou Edamam ne doit servir ici qu'en local ; en
+   ligne, garde-la sur un serveur et mets son adresse dans API_SERVEUR.
+   Vérifie aussi leurs conditions : Spoonacular limite la conservation des recettes.
+   ════════════════════════════════════════════════════════════════════════════ */
+const API_KEYS = {
+  themealdb: "1",
+  spoonacular: "", // <- ta clé Spoonacular : calories et macros exactes par portion
+  // edamam: { id: "", cle: "" }, // <- Edamam : ajoute aussi un bloc dans FOURNISSEURS (partie 3)
+};
+// Adresse d'un serveur Node.js ou Python à toi, pour les sites que le navigateur ne peut
+// pas lire directement (Marmiton, Lidl Cuisine : blocage CORS) ou pour cacher une clé.
+const API_SERVEUR = ""; // exemple : "https://mon-serveur.fr/recettes"
 
 /* ════════════════════════════════════════════════════════════════════════════
    1. DONNÉES — tout ce que tu peux remplacer par ta propre base est ici.
@@ -40,7 +58,8 @@ const { Ban, BadgeCheck, Beef, CalendarDays, Carrot, Check, ChevronLeft, Chevron
             tags    servent aux régimes et aux exclusions : à remplir avec soin
             basique true = produit de placard (huile, épices…), non compté
                     dans le total tant que la personne ne l'ajoute pas
-   RECETTE  photo   identifiant Unsplash (ou URL https complète)
+   RECETTE  repas   "matin" = petit-déjeuner ; absent = midi ou soir
+            photo   identifiant Unsplash (ou URL https complète)
             mealdb  numéro du plat sur TheMealDB (facultatif), affiche le crédit
             tags    clés d'AMBIANCES
             equip   liste de besoins ; chaque besoin liste des appareils
@@ -49,6 +68,7 @@ const { Ban, BadgeCheck, Beef, CalendarDays, Carrot, Check, ChevronLeft, Chevron
             ing     [id produit, quantité pour UNE personne]
             af      variante Air fryer (facultatif)
    Fruits et légumes vendus au kilo : prix calculé sur le poids moyen indiqué.
+   Clés d'API et serveur d'import : voir la partie « 3. IMPORT DE RECETTES ».
    Quand Ciqual donne « < 0,5 », la valeur retenue est la moitié du seuil.
    ════════════════════════════════════════════════════════════════════════════ */
 
@@ -71,8 +91,8 @@ const SOURCES_PRIX = {
 
 const PRODUITS = [
   // ── Fruits & Légumes ────────────────────────────────────────────────────────
-  { id: "banane", nom: "Bananes", rayon: "legumes", u: "u", poids: 120, pack: 5, cond: "main de 5, env. 900 g", prix: 2.15, src: "releve", date: "2026-12-03", kcal: 88, p: 1.1, g: 19.7, l: 0.3, nut: "ciqual:13005", tags: [] },
-  { id: "pomme", nom: "Pommes", rayon: "legumes", u: "u", poids: 150, pack: 6, cond: "6 pièces, env. 1 kg", prix: 1.99, src: "releve", date: "2026-08", kcal: 54, p: 0.3, g: 11.6, l: 0.3, nut: "ciqual:13039", tags: [] },
+  { id: "banane", nom: "Bananes", rayon: "legumes", u: "u", poids: 120, pack: 5, cond: "main de 5, env. 900 g", prix: 2.15, src: "releve", date: "2026-12-03", kcal: 88, p: 1.1, g: 19.7, l: 0.3, nut: "ciqual:13005", tags: ["banane"] },
+  { id: "pomme", nom: "Pommes", rayon: "legumes", u: "u", poids: 150, pack: 6, cond: "6 pièces, env. 1 kg", prix: 1.99, src: "releve", date: "2026-08", kcal: 54, p: 0.3, g: 11.6, l: 0.3, nut: "ciqual:13039", tags: ["pomme"] },
   { id: "citron", nom: "Citrons", rayon: "legumes", u: "u", poids: 60, pack: 4, cond: "filet 500 g", prix: 0.99, src: "releve", date: "2026-11-29", kcal: 24, p: 0.3, g: 1.6, l: 0.3, nut: "ciqual:13009", tags: [] },
   { id: "tomate_cerise", nom: "Tomates cerises", rayon: "legumes", u: "g", pack: 250, cond: "barquette 250 g", prix: 0.99, src: "releve", date: "2026-05-20", kcal: 32, p: 1.3, g: 5.6, l: 0.3, nut: "ciqual:20172", tags: ["tomate"] },
   { id: "courgette", nom: "Courgettes", rayon: "legumes", u: "g", pack: 250, cond: "pièce, env. 250 g", prix: 0.47, src: "releve", date: "2026-11-29", kcal: 17, p: 1.2, g: 1.8, l: 0.3, nut: "ciqual:20020", tags: ["courgette"] },
@@ -153,9 +173,125 @@ const PRODUITS = [
   { id: "frites", nom: "Frites au four", marque: "Harvest Basket", rayon: "surgeles", u: "g", pack: 1000, cond: "sachet 1 kg", prix: 1.85, src: "lidl", date: "2026-11-22", kcal: 142, p: 2.4, g: 21, l: 4.7, nut: "ciqual:4044", tags: [] },
   { id: "frites_pd", nom: "Frites de patate douce", marque: "Harvest Basket", rayon: "surgeles", u: "g", pack: 1200, cond: "sachet 1,2 kg", prix: 5.7, src: "catalogue", date: "2026-08-13", kcal: 160, p: 1.7, g: 22, l: 7, nut: "estime", tags: ["patate_douce"] },
   { id: "legumes_vapeur", nom: "Brocolis vapeur", marque: "Freshona", rayon: "surgeles", u: "g", pack: 750, cond: "sachet 750 g", prix: 1.79, src: "releve", date: "2026-03", kcal: 26, p: 2.5, g: 2.1, l: 0.3, nut: "etiquette:40899879", tags: ["brocoli", "chou"] },
+
+  // ── Petit-déjeuner ──────────────────────────────────────────────────────────
+  { id: "avoine", nom: "Flocons d'avoine", rayon: "epicerie", u: "g", marque: "Crownfield", pack: 500, cond: "paquet 500 g", prix: 0.79, src: "lidl", date: "2026-11-22", kcal: 369, p: 11.4, g: 57.7, l: 7.8, nut: "ciqual:32140", tags: ["gluten"] },
+  { id: "pain_complet", nom: "Pain complet tranché", rayon: "boulangerie", u: "u", marque: "Maître Jean-Pierre", poids: 37, piece: "tranche", pack: 20, cond: "paquet 750 g, env. 20 tranches", prix: 1.6, src: "releve", date: "2026-05-07", kcal: 257, p: 8, g: 41.8, l: 4.1, nut: "ciqual:7111", tags: ["gluten", "lait", "oeuf"] },
+  { id: "confiture", nom: "Confiture d'abricots allégée en sucres", rayon: "epicerie", u: "g", marque: "Maribel", pack: 420, cond: "pot 420 g", prix: 1.84, src: "releve", date: "2026-01-30", kcal: 167, p: 0.4, g: 40.5, l: 0.1, nut: "ciqual:30996", tags: [] },
+  { id: "miel", nom: "Miel liquide", rayon: "epicerie", u: "u", marque: "Maribel", poids: 8, piece: "c. à café", pack: 62, cond: "flacon 500 g", prix: 3.39, src: "releve", date: "2024-01-20", kcal: 331, p: 0.7, g: 82.1, l: 0, nut: "ciqual:31008", tags: [], basique: true },
+  { id: "cannelle", nom: "Cannelle moulue", rayon: "epicerie", u: "u", marque: "Kania", poids: 2, piece: "c. à café", pack: 20, cond: "flacon 40 g", prix: 0.89, src: "estime", kcal: 243, p: 4, g: 27.5, l: 1.2, nut: "ciqual:11025", tags: [], basique: true },
+
+  // ── Produits utilisés surtout par les recettes importées ────────────────────
+  { id: "tomate", nom: "Tomates rondes", rayon: "legumes", u: "g", pack: 1000, cond: "1 kg", prix: 1.89, src: "releve", date: "2026-03-19", kcal: 18, p: 0.5, g: 3.4, l: 0.3, nut: "ciqual:20276", tags: ["tomate"] },
+  { id: "oignon_nouveau", nom: "Oignons nouveaux", rayon: "legumes", u: "g", pack: 125, cond: "botte, env. 125 g", prix: 0.99, src: "estime", kcal: 28, p: 1.1, g: 3.6, l: 0.3, nut: "ciqual:20323", tags: ["oignon"] },
+  { id: "poireau", nom: "Poireaux", rayon: "legumes", u: "g", pack: 1000, cond: "botte 1 kg", prix: 1.99, src: "releve", date: "2026-11-11", kcal: 30, p: 1.5, g: 4.6, l: 0.3, nut: "ciqual:20039", tags: [] },
+  { id: "concombre", nom: "Concombre", rayon: "legumes", u: "g", pack: 350, cond: "pièce, env. 350 g", prix: 0.99, src: "estime", kcal: 17, p: 0.7, g: 2.9, l: 0.1, nut: "ciqual:20019", tags: [] },
+  { id: "celeri", nom: "Céleri branche", rayon: "legumes", u: "g", pack: 500, cond: "pied, env. 500 g", prix: 2.49, src: "releve", date: "2025-10-17", kcal: 15, p: 0.6, g: 2.4, l: 0.3, nut: "ciqual:20023", tags: [] },
+  { id: "chou_blanc", nom: "Chou blanc", rayon: "legumes", u: "g", pack: 1000, cond: "pièce, env. 1 kg", prix: 1.99, src: "releve", date: "2026-01-30", kcal: 35, p: 1.4, g: 4.6, l: 0.6, nut: "ciqual:20116", tags: ["chou"] },
+  { id: "gingembre", nom: "Gingembre frais", rayon: "legumes", u: "g", pack: 100, cond: "morceau, env. 100 g", prix: 0.6, src: "estime", kcal: 33, p: 1.1, g: 3.4, l: 1.1, nut: "ciqual:11074", tags: [] },
+  { id: "citron_vert", nom: "Citrons verts", rayon: "legumes", u: "u", poids: 60, pack: 4, cond: "filet de 4", prix: 1.29, src: "estime", kcal: 39, p: 1.1, g: 3.1, l: 0.2, nut: "ciqual:13067", tags: [] },
+  { id: "orange", nom: "Oranges", rayon: "legumes", u: "u", poids: 200, pack: 10, cond: "filet 2 kg", prix: 3.45, src: "releve", date: "2024-12-03", kcal: 42, p: 0.8, g: 8, l: 0.3, nut: "ciqual:13034", tags: [] },
+  { id: "persil", nom: "Persil frais", rayon: "legumes", u: "g", pack: 25, cond: "bouquet 25 g", prix: 0.89, src: "estime", kcal: 43, p: 3, g: 4.1, l: 0.6, nut: "ciqual:11014", tags: [] },
+  { id: "ciboulette", nom: "Ciboulette fraîche", rayon: "legumes", u: "g", pack: 25, cond: "bouquet 25 g", prix: 0.89, src: "estime", kcal: 30, p: 3, g: 2, l: 0.6, nut: "estime", tags: [] },
+  { id: "menthe", nom: "Menthe fraîche", rayon: "legumes", u: "g", pack: 25, cond: "bouquet 25 g", prix: 0.89, src: "estime", kcal: 45, p: 3, g: 4, l: 0.7, nut: "estime", tags: [] },
+  { id: "cuisse", nom: "Hauts de cuisse de poulet", rayon: "viande", u: "g", pack: 1000, cond: "barquette 1 kg", prix: 4.59, src: "releve", date: "2025-08-23", kcal: 192, p: 17.3, g: 0, l: 13.5, nut: "ciqual:36002", tags: ["viande"] },
+  { id: "chipolata", nom: "Chipolatas", rayon: "viande", u: "u", marque: "L'étal du boucher", poids: 55, pack: 6, cond: "barquette 330 g, env. 6", prix: 2.31, src: "lidl", date: "2026-11-22", kcal: 253, p: 15.8, g: 1, l: 20.6, nut: "ciqual:30115", tags: ["viande", "porc"] },
+  { id: "porc", nom: "Sauté de porc", rayon: "viande", u: "g", marque: "L'étal du boucher", pack: 600, cond: "barquette 600 g", prix: 5.39, src: "lidl", date: "2026-11-22", kcal: 178, p: 18.9, g: 0.4, l: 11.2, nut: "ciqual:28001", tags: ["viande", "porc"] },
+  { id: "porc_hache", nom: "Haché au porc", rayon: "viande", u: "g", marque: "L'étal du boucher", pack: 220, cond: "barquette 220 g", prix: 1.99, src: "lidl", date: "2026-11-22", kcal: 258, p: 16.9, g: 0, l: 21.2, nut: "ciqual:30051", tags: ["viande", "porc"] },
+  { id: "chorizo", nom: "Chorizo", rayon: "viande", u: "g", marque: "Saint Alby", pack: 250, cond: "pièce 250 g", prix: 1.79, src: "releve", date: "2025-01-31", kcal: 425, p: 23.5, g: 1.2, l: 36.1, nut: "ciqual:30315", tags: ["viande", "porc"] },
+  { id: "boeuf_mijoter", nom: "Bœuf à mijoter", rayon: "viande", u: "g", pack: 600, cond: "barquette 600 g", prix: 8.99, src: "estime", kcal: 164, p: 24, g: 0, l: 7.5, nut: "ciqual:6231", tags: ["viande", "boeuf"] },
+  { id: "creme_entiere", nom: "Crème entière liquide", rayon: "frais", u: "ml", marque: "Envia", pack: 600, cond: "lot de 3 briques de 20 cl", prix: 2.6, src: "lidl", date: "2026-11-22", kcal: 293, p: 2.2, g: 3.7, l: 30, nut: "ciqual:19417", tags: ["lait"] },
+  { id: "creme_fraiche", nom: "Crème fraîche entière", rayon: "frais", u: "g", marque: "Yoplait", pack: 190, cond: "pot 190 g", prix: 0.89, src: "releve", date: "2025-02-03", kcal: 285, p: 2.3, g: 1.4, l: 29.9, nut: "ciqual:19410", tags: ["lait"] },
+  { id: "fromage_frais", nom: "Fromage frais à tartiner", rayon: "frais", u: "g", pack: 200, cond: "barquette 200 g", prix: 1.29, src: "estime", kcal: 225, p: 6.3, g: 3.5, l: 20.5, nut: "estime", tags: ["lait"] },
+  { id: "mascarpone", nom: "Mascarpone", rayon: "frais", u: "g", marque: "Milbona", pack: 250, cond: "pot 250 g", prix: 1.69, src: "releve", date: "2026-02-24", kcal: 369, p: 6, g: 3.1, l: 37, nut: "ciqual:19584", tags: ["lait"] },
+  { id: "cheddar", nom: "Cheddar", rayon: "frais", u: "g", marque: "Milbona", pack: 200, cond: "bloc 200 g", prix: 2.59, src: "lidl", date: "2026-11-22", kcal: 399, p: 24.7, g: 1.2, l: 32.6, nut: "ciqual:12726", tags: ["lait", "presure"] },
+  { id: "feuilletee", nom: "Pâte feuilletée", rayon: "frais", u: "g", marque: "Toque du Chef", pack: 230, cond: "rouleau 230 g", prix: 0.52, src: "lidl", date: "2026-11-22", kcal: 385, p: 6.3, g: 41, l: 21.4, nut: "ciqual:23420", tags: ["gluten", "lait"] },
+  { id: "farine", nom: "Farine de blé", rayon: "epicerie", u: "g", marque: "Navarre", pack: 1000, cond: "paquet 1 kg", prix: 0.85, src: "releve", date: "2026-07-11", kcal: 350, p: 9.9, g: 73.7, l: 1, nut: "ciqual:9436", tags: ["gluten"] },
+  { id: "maizena", nom: "Fécule de maïs", rayon: "epicerie", u: "g", marque: "Maizena", pack: 400, cond: "boîte 400 g", prix: 1.38, src: "releve", date: "2024-12-03", kcal: 365, p: 0.3, g: 90.4, l: 0.1, nut: "ciqual:9510", tags: [] },
+  { id: "concentre", nom: "Double concentré de tomates", rayon: "epicerie", u: "g", marque: "Baresa", pack: 440, cond: "boîte 425 ml", prix: 0.9, src: "lidl", date: "2026-11-22", kcal: 100, p: 3.8, g: 19.3, l: 0.5, nut: "ciqual:20268", tags: ["tomate"] },
+  { id: "couscous", nom: "Couscous grains fins", rayon: "epicerie", u: "g", marque: "Golden Sun", pack: 1000, cond: "paquet 1 kg", prix: 2.15, src: "lidl", date: "2026-11-22", kcal: 350, p: 13, g: 69.8, l: 1.3, nut: "ciqual:9610", tags: ["gluten"] },
+  { id: "haricots_verts", nom: "Haricots verts très fins", rayon: "epicerie", u: "g", marque: "Freshona", pack: 220, cond: "boîte 440 g (env. 220 g égouttés)", prix: 1.01, src: "releve", date: "2026-09-18", kcal: 29, p: 2, g: 3, l: 0.2, nut: "ciqual:20030", tags: [] },
+  { id: "haricots_blancs", nom: "Haricots blancs", rayon: "epicerie", u: "g", pack: 250, cond: "boîte (env. 250 g égouttés)", prix: 0.79, src: "estime", kcal: 86, p: 5.9, g: 10.9, l: 0.5, nut: "ciqual:20511", tags: ["haricots"] },
+  { id: "olives", nom: "Olives noires", rayon: "epicerie", u: "g", marque: "Baresa", pack: 170, cond: "bocal 370 ml (env. 170 g égouttés)", prix: 1, src: "lidl", date: "2026-11-22", kcal: 173, p: 1.4, g: 0.1, l: 17.2, nut: "ciqual:13032", tags: [] },
+  { id: "raisins", nom: "Raisins secs", rayon: "epicerie", u: "g", pack: 250, cond: "sachet 250 g", prix: 1.99, src: "estime", kcal: 322, p: 3, g: 73.2, l: 0.9, nut: "ciqual:13046", tags: [] },
+  { id: "amandes", nom: "Amandes décortiquées", rayon: "epicerie", u: "g", marque: "Alesto", pack: 200, cond: "sachet 200 g", prix: 2.79, src: "releve", date: "2026-01-30", kcal: 615, p: 22.6, g: 9.5, l: 51.3, nut: "ciqual:15000", tags: ["coque"] },
+  { id: "noix", nom: "Cerneaux de noix", rayon: "epicerie", u: "g", pack: 125, cond: "sachet 125 g", prix: 2.29, src: "estime", kcal: 709, p: 15.7, g: 6.9, l: 67.3, nut: "ciqual:15005", tags: ["coque"] },
+  { id: "cajou", nom: "Noix de cajou", rayon: "epicerie", u: "g", marque: "Alesto", pack: 150, cond: "sachet 150 g", prix: 1.75, src: "lidl", date: "2026-11-22", kcal: 630, p: 20.5, g: 23.5, l: 49, nut: "ciqual:15055", tags: ["coque"] },
+  { id: "cacahuetes", nom: "Cacahuètes", rayon: "epicerie", u: "g", pack: 500, cond: "sachet 500 g", prix: 1.38, src: "lidl", date: "2026-11-22", kcal: 620, p: 25, g: 14, l: 51, nut: "estime", tags: ["arachide"] },
+  { id: "beurre_cacahuete", nom: "Beurre de cacahuètes", rayon: "epicerie", u: "g", marque: "McEnnedy", pack: 454, cond: "pot 454 g", prix: 2.69, src: "releve", date: "2025-11-22", kcal: 643, p: 25.4, g: 17.3, l: 51.4, nut: "ciqual:15202", tags: ["arachide"] },
+  { id: "chocolat", nom: "Chocolat noir dessert", rayon: "epicerie", u: "g", marque: "Fin Carré", pack: 200, cond: "tablette 200 g", prix: 2.09, src: "releve", date: "2026-12-05", kcal: 546, p: 6.4, g: 51.4, l: 33.1, nut: "ciqual:31085", tags: ["lait", "coque"] },
+  { id: "ketchup", nom: "Ketchup", rayon: "epicerie", u: "g", marque: "Kania", pack: 560, cond: "flacon 500 ml", prix: 1.55, src: "lidl", date: "2026-11-22", kcal: 108, p: 1.2, g: 23.7, l: 0.2, nut: "ciqual:11008", tags: ["tomate"] },
+  // Basiques de placard, suite
+  { id: "sucre", nom: "Sucre en poudre", rayon: "epicerie", u: "g", marque: "Navarre", pack: 1000, cond: "paquet 1 kg", prix: 0.77, src: "lidl", date: "2026-11-22", kcal: 399, p: 0, g: 99.7, l: 0, nut: "ciqual:31016", tags: [], basique: true },
+  { id: "tournesol", nom: "Huile de tournesol", rayon: "epicerie", u: "u", marque: "Vita d'Or", poids: 9, piece: "c. à soupe", pack: 101, cond: "bouteille 1 L", prix: 1.65, src: "releve", date: "2025-11-22", kcal: 900, p: 0.3, g: 0, l: 100, nut: "ciqual:17440", tags: [], basique: true },
+  { id: "vinaigre", nom: "Vinaigre de vin", rayon: "epicerie", u: "u", marque: "Kania", poids: 15, piece: "c. à soupe", pack: 50, cond: "bouteille 75 cl", prix: 0.95, src: "lidl", date: "2026-11-22", kcal: 23, p: 0, g: 1, l: 0.1, nut: "ciqual:11018", tags: [], basique: true },
+  { id: "levure", nom: "Levure chimique", rayon: "epicerie", u: "u", poids: 4, piece: "c. à café", pack: 22, cond: "lot de sachets, 90 g", prix: 0.26, src: "releve", date: "2026-04-28", kcal: 108, p: 0.1, g: 26.9, l: 0, nut: "ciqual:11046", tags: [], basique: true },
+  { id: "levure_boulanger", nom: "Levure de boulanger", rayon: "epicerie", u: "u", poids: 3, piece: "c. à café", pack: 14, cond: "lot de sachets, env. 42 g", prix: 0.99, src: "estime", kcal: 341, p: 42.7, g: 14.3, l: 6.6, nut: "ciqual:11045", tags: [], basique: true },
+  { id: "bouillon", nom: "Bouillon cube de légumes", rayon: "epicerie", u: "u", marque: "Kania", poids: 10, piece: "cube", pack: 12, cond: "boîte 120 g", prix: 0.55, src: "lidl", date: "2026-11-22", kcal: 287, p: 9.7, g: 26, l: 16, nut: "ciqual:11041", tags: ["gluten"], basique: true },
+  { id: "bouillon_viande", nom: "Bouillon cube de volaille ou bœuf", rayon: "epicerie", u: "u", marque: "Kania", poids: 10, piece: "cube", pack: 12, cond: "boîte 120 g", prix: 0.55, src: "lidl", date: "2026-11-22", kcal: 193, p: 13, g: 17, l: 8, nut: "ciqual:11174", tags: ["viande", "boeuf", "gluten"], basique: true },
+  { id: "nuoc_mam", nom: "Sauce nuoc-mâm", rayon: "epicerie", u: "u", poids: 15, piece: "c. à soupe", pack: 13, cond: "flacon 200 ml", prix: 1.89, src: "estime", kcal: 81, p: 9.3, g: 10.9, l: 0, nut: "ciqual:11194", tags: ["poisson"], basique: true },
+  { id: "worcester", nom: "Sauce Worcestershire", rayon: "epicerie", u: "u", poids: 5, piece: "c. à café", pack: 28, cond: "flacon 140 ml", prix: 1.89, src: "estime", kcal: 90, p: 1, g: 20, l: 0, nut: "estime", tags: ["poisson", "gluten"], basique: true },
+  { id: "huile_sesame", nom: "Huile de sésame", rayon: "epicerie", u: "u", poids: 9, piece: "c. à soupe", pack: 25, cond: "flacon 250 ml", prix: 2.49, src: "estime", kcal: 900, p: 0, g: 0, l: 100, nut: "ciqual:17400", tags: ["sesame"], basique: true },
+  { id: "sesame", nom: "Graines de sésame", rayon: "epicerie", u: "u", poids: 9, piece: "c. à soupe", pack: 14, cond: "sachet 125 g", prix: 1.29, src: "estime", kcal: 606, p: 20.9, g: 12.8, l: 49.7, nut: "ciqual:15010", tags: ["sesame"], basique: true },
+  { id: "vanille", nom: "Arôme vanille", rayon: "epicerie", u: "u", poids: 4, piece: "c. à café", pack: 10, cond: "flacon 40 ml", prix: 1.29, src: "estime", kcal: 50, p: 0, g: 12, l: 0, nut: "estime", tags: [], basique: true },
+  { id: "cumin", nom: "Cumin moulu", rayon: "epicerie", u: "u", poids: 2, piece: "c. à café", pack: 18, cond: "flacon 36 g", prix: 0.89, src: "estime", kcal: 427, p: 17.8, g: 33.7, l: 22.3, nut: "ciqual:11042", tags: [], basique: true },
+  { id: "curcuma", nom: "Curcuma moulu", rayon: "epicerie", u: "u", poids: 2, piece: "c. à café", pack: 18, cond: "flacon 36 g", prix: 0.89, src: "estime", kcal: 291, p: 9.7, g: 44.4, l: 3.3, nut: "ciqual:11089", tags: [], basique: true },
+  { id: "coriandre_moulue", nom: "Coriandre moulue", rayon: "epicerie", u: "u", poids: 2, piece: "c. à café", pack: 15, cond: "flacon 30 g", prix: 0.89, src: "estime", kcal: 330, p: 12.4, g: 13, l: 17.8, nut: "estime", tags: ["coriandre"], basique: true },
+  { id: "gingembre_moulu", nom: "Gingembre moulu", rayon: "epicerie", u: "u", poids: 2, piece: "c. à café", pack: 17, cond: "flacon 34 g", prix: 0.89, src: "estime", kcal: 335, p: 9, g: 58.3, l: 4.2, nut: "ciqual:11006", tags: [], basique: true },
+  { id: "quatre_epices", nom: "Quatre-épices", rayon: "epicerie", u: "u", poids: 2, piece: "c. à café", pack: 17, cond: "flacon 34 g", prix: 0.89, src: "estime", kcal: 350, p: 6, g: 40, l: 15, nut: "estime", tags: [], basique: true },
+  { id: "muscade", nom: "Noix de muscade", rayon: "epicerie", u: "u", poids: 2, piece: "c. à café", pack: 17, cond: "flacon 34 g", prix: 0.89, src: "estime", kcal: 506, p: 6.9, g: 27.4, l: 36.3, nut: "ciqual:11048", tags: [], basique: true },
+  { id: "laurier", nom: "Laurier", rayon: "epicerie", u: "u", poids: 0.2, piece: "feuille", pack: 40, cond: "sachet 8 g", prix: 0.89, src: "estime", kcal: 300, p: 7.6, g: 48, l: 8.4, nut: "estime", tags: [], basique: true },
+  { id: "basilic", nom: "Basilic séché", rayon: "epicerie", u: "u", marque: "Kania", poids: 1, piece: "c. à café", pack: 15, cond: "flacon 15 g", prix: 0.45, src: "lidl", date: "2026-11-22", kcal: 250, p: 23, g: 10, l: 4, nut: "estime", tags: [], basique: true },
+  { id: "petits_pois", nom: "Petits pois", rayon: "surgeles", u: "g", pack: 1000, cond: "sachet 1 kg", prix: 1.79, src: "estime", kcal: 66, p: 5.2, g: 8, l: 0.3, nut: "ciqual:20124", tags: [] },
+  { id: "epinards", nom: "Épinards", rayon: "surgeles", u: "g", pack: 1000, cond: "sachet 1 kg", prix: 1.79, src: "estime", kcal: 20, p: 3.2, g: 0.3, l: 0.1, nut: "ciqual:20027", tags: [] },
+  { id: "fruits_rouges", nom: "Fruits rouges", rayon: "surgeles", u: "g", pack: 500, cond: "sachet 500 g", prix: 2.99, src: "estime", kcal: 48, p: 1.2, g: 5.8, l: 0.8, nut: "ciqual:13015", tags: [] },
 ];
 
 const RECETTES = [
+  // ── Petits-déjeuners (repas: "matin") ─────────────────────────────────────
+  { id: "bowl-skyr", repas: "matin", nom: "Bowl skyr, banane & flocons d'avoine", photo: "1728078465803-ffe80c87b1e6", temps: 5, tags: ["healthy", "rapide", "proteine"], equip: [],
+    ing: [["skyr", 200], ["banane", 1], ["avoine", 40], ["miel", 1]],
+    etapes: ["Verse le skyr dans un bol.", "Ajoute la banane en rondelles et les flocons d'avoine.", "Termine par le miel. Attends 5 min si tu préfères les flocons moelleux."] },
+  { id: "tartines-brouilles", repas: "matin", nom: "Tartines de pain complet, beurre & œufs brouillés", photo: "1733105666420-729679827ba1", temps: 10, tags: ["rapide", "proteine", "famille"], equip: [["plaque"]],
+    ing: [["pain_complet", 2], ["oeuf", 2], ["beurre", 10], ["lait", 20]],
+    etapes: ["Fais griller le pain et tartine-le avec la moitié du beurre.", "Bats les œufs avec le lait, sale et poivre.", "Fais fondre le reste du beurre à feu doux et cuis les œufs 3 min en remuant sans arrêt.", "Retire-les encore crémeux et pose-les sur les tartines."] },
+  { id: "porridge-pomme", repas: "matin", nom: "Porridge protéiné pomme-cannelle", photo: "1559329607-43c470fd9aac", temps: 10, tags: ["healthy", "rapide", "proteine"], equip: [["plaque"]],
+    ing: [["avoine", 50], ["lait", 200], ["skyr", 100], ["pomme", 1], ["cannelle", 0.5], ["miel", 1]],
+    etapes: ["Coupe la pomme en petits dés et fais-la dorer 3 min à sec avec la cannelle.", "Dans une casserole, chauffe le lait et les flocons 5 min à feu doux en remuant.", "Hors du feu, incorpore le skyr : il ne doit pas bouillir.", "Ajoute la pomme et le miel."] },
+  { id: "pancakes-banane", repas: "matin", nom: "Pancakes express à la banane", photo: "1528207776546-365bb710ee93", temps: 15, tags: ["gourmand", "famille", "rapide"], equip: [["plaque"]],
+    ing: [["banane", 1], ["oeuf", 1], ["avoine", 40], ["skyr", 100], ["beurre", 5], ["miel", 1]],
+    etapes: ["Écrase la banane, puis mélange-la avec l'œuf et les flocons d'avoine. Laisse reposer 5 min.", "Fais fondre le beurre dans une poêle à feu moyen.", "Verse des petites louches de pâte, cuis 2 min par face.", "Sers avec le skyr et le miel."] },
+  { id: "tartine-avocat-mollet", repas: "matin", nom: "Tartine avocat & œuf mollet", photo: "1541519227354-08fa5d50c44d", temps: 12, tags: ["healthy", "rapide"], equip: [["plaque"]],
+    ing: [["pain_complet", 2], ["avocat", 0.5], ["oeuf", 1], ["citron", 0.25]],
+    etapes: ["Plonge l'œuf 6 min 30 dans l'eau bouillante, puis passe-le sous l'eau froide et écale-le.", "Fais griller le pain.", "Tranche ou écrase l'avocat, arrose-le de citron, sale et poivre.", "Garnis les tartines et ajoute l'œuf coupé en deux."] },
+  { id: "pain-perdu", repas: "matin", nom: "Pain perdu à la banane", photo: "1484723091739-30a097e8f929", temps: 12, tags: ["gourmand", "famille", "rapide"], equip: [["plaque"]],
+    ing: [["pain_mie", 3], ["oeuf", 1], ["lait", 80], ["banane", 0.5], ["beurre", 5], ["miel", 1]],
+    etapes: ["Bats l'œuf avec le lait dans une assiette creuse.", "Trempe les tranches de pain 20 s de chaque côté.", "Dore-les 2 min par face dans le beurre, à feu moyen.", "Ajoute la banane en rondelles et le miel."] },
+  { id: "tartines-confiture", repas: "matin", nom: "Tartines beurre-confiture & fromage blanc", photo: "1468577760773-139c2f1c335f", temps: 5, tags: ["rapide", "famille"], equip: [],
+    ing: [["baguette", 80], ["beurre", 10], ["confiture", 30], ["fromage_blanc", 150], ["pomme", 1]],
+    etapes: ["Coupe la baguette en deux et tartine-la de beurre.", "Étale la confiture.", "Sers avec le fromage blanc et la pomme en quartiers."] },
+  { id: "smoothie-banane", repas: "matin", nom: "Smoothie banane, avoine & lait", photo: "1685967836529-b0e8d6938227", temps: 5, tags: ["rapide", "healthy"], equip: [],
+    ing: [["banane", 1], ["lait", 200], ["skyr", 60], ["avoine", 35], ["miel", 1]],
+    etapes: ["Mets la banane, le lait, le skyr et les flocons dans un mixeur.", "Mixe 1 min jusqu'à obtenir une texture lisse. Sans mixeur, écrase la banane à la fourchette et mélange dans un bol.", "Ajoute le miel et bois-le tout de suite."] },
+  { id: "omelette-jambon", repas: "matin", nom: "Omelette jambon & emmental, tartine grillée", photo: "1766146431872-a4472ccd3889", temps: 12, tags: ["proteine", "gourmand", "rapide"], equip: [["plaque"]],
+    ing: [["oeuf", 2], ["jambon", 1], ["emmental", 15], ["pain_complet", 1], ["salade", 20], ["beurre", 5]],
+    etapes: ["Bats les œufs, poivre. Coupe le jambon en lanières.", "Fais fondre le beurre et verse les œufs. Cuis 3 min à feu moyen.", "Ajoute le jambon et l'emmental, replie l'omelette et laisse fondre 1 min.", "Sers avec le pain grillé et la salade."] },
+  { id: "fruits-cannelle", repas: "matin", nom: "Salade pomme-banane à la cannelle", photo: "1619317179722-0b33e6eefe16", temps: 5, tags: ["healthy", "rapide"], equip: [],
+    ing: [["pomme", 1], ["banane", 1], ["citron", 0.5], ["cannelle", 0.5], ["miel", 2]],
+    etapes: ["Coupe la pomme et la banane en dés.", "Arrose-les de citron pour qu'elles ne noircissent pas.", "Ajoute le miel et la cannelle, mélange et sers frais."] },
+  { id: "riz-coco-banane", repas: "matin", nom: "Riz au lait de coco & banane", photo: "1592503469196-3a7880cc2d05", temps: 25, tags: ["gourmand", "monde", "healthy"], equip: [["plaque"]],
+    ing: [["riz", 45], ["coco", 100], ["banane", 0.5], ["miel", 1], ["cannelle", 0.25]],
+    etapes: ["Rince le riz et mets-le dans une casserole avec le lait de coco et 15 cl d'eau par personne.", "Cuis 20 min à feu doux en remuant de temps en temps.", "Ajoute le miel et la cannelle, puis la banane en rondelles.", "Se garde 2 jours au frigo : tu peux le préparer la veille."] },
+  { id: "porridge-coco", repas: "matin", nom: "Porridge coco, banane & cannelle", photo: "1745076099429-aed9e300cbfc", temps: 10, tags: ["healthy", "rapide", "gourmand"], equip: [["plaque"]],
+    ing: [["avoine", 50], ["coco", 70], ["banane", 1], ["cannelle", 0.5], ["miel", 1]],
+    etapes: ["Chauffe le lait de coco avec 15 cl d'eau par personne.", "Ajoute les flocons et cuis 5 min à feu doux en remuant.", "Coupe la banane en deux et dore-la 2 min par face à la poêle.", "Pose-la sur le porridge avec la cannelle et le miel."] },
+  { id: "oeuf-tomate-toast", repas: "matin", nom: "Toasts, œuf au plat & tomates poêlées", photo: "1533089860892-a7c6f0a88666", temps: 10, tags: ["rapide", "famille"], equip: [["plaque"]],
+    ing: [["pain_mie", 2], ["oeuf", 2], ["tomate_cerise", 80], ["beurre", 8]],
+    etapes: ["Fais griller le pain.", "Coupe les tomates en deux et poêle-les 3 min dans la moitié du beurre.", "Pousse-les sur le côté et cuis les œufs au plat 3 min dans le reste du beurre.", "Pose les œufs sur les toasts et sers avec les tomates."] },
+  { id: "brouilles-herbes", repas: "matin", nom: "Œufs brouillés aux herbes & fruit", photo: "1687630433865-f86f07be989a", temps: 10, tags: ["rapide", "proteine", "healthy"], equip: [["plaque"]],
+    ing: [["oeuf", 3], ["huile", 0.5], ["herbes", 0.5], ["pomme", 1]],
+    etapes: ["Bats les œufs avec les herbes, sale et poivre.", "Chauffe l'huile à feu doux et cuis les œufs 3 min en remuant sans arrêt.", "Retire-les quand ils sont encore crémeux.", "Sers avec la pomme en quartiers."] },
+
   // ── Les 4 recettes vedettes ───────────────────────────────────────────────
   { id: "wrap-buffalo", nom: "Wrap croustillant au poulet Buffalo", photo: "1626700051175-6818013e1d4f", temps: 25, tags: ["gourmand", "rapide", "proteine"], equip: [["airfryer", "four", "plaque"]],
     ing: [["poulet", 130], ["wrap", 1], ["chapelure", 20], ["yaourt_grec", 40], ["salade", 40], ["beurre", 8], ["paprika", 1], ["piment", 0.5], ["ail_poudre", 0.5]],
@@ -418,27 +554,29 @@ const REGIMES = [
   { id: "aucun", nom: "Aucun", desc: "Je mange de tout", icone: Utensils, interdit: [] },
   { id: "vegetarien", nom: "Végétarien", desc: "Ni viande, ni poisson, ni fromage à présure animale", icone: Leaf, interdit: ["viande", "poisson", "fruits_de_mer", "presure"] },
   { id: "pescetarien", nom: "Pescétarien", desc: "Poisson oui, viande non", icone: Fish, interdit: ["viande"] },
-  { id: "gluten", nom: "Sans gluten", desc: "Ni blé, ni pain, ni sauce soja", icone: WheatOff, interdit: ["gluten"] },
+  { id: "gluten", nom: "Sans gluten", desc: "Ni blé, ni avoine, ni sauce soja", icone: WheatOff, interdit: ["gluten"] },
   { id: "lactose", nom: "Sans lactose", desc: "Aucun produit laitier", icone: MilkOff, interdit: ["lait"] },
 ];
+// min, max : cible du midi et du soir ; minMatin, maxMatin : cible du petit-déjeuner
 const CALORIES = [
-  { id: "libre", nom: "Peu importe", desc: "Je ne compte pas", min: 0, max: 9999 },
-  { id: "leger", nom: "Léger", desc: "400 à 600 kcal", min: 400, max: 600 },
-  { id: "equilibre", nom: "Équilibré", desc: "600 à 800 kcal", min: 600, max: 800 },
-  { id: "costaud", nom: "Costaud", desc: "Plus de 800 kcal", min: 800, max: 9999 },
+  { id: "libre", nom: "Peu importe", desc: "Je ne compte pas", min: 0, max: 9999, minMatin: 0, maxMatin: 9999 },
+  { id: "leger", nom: "Léger", desc: "400 à 600 kcal", min: 400, max: 600, minMatin: 200, maxMatin: 350 },
+  { id: "equilibre", nom: "Équilibré", desc: "600 à 800 kcal", min: 600, max: 800, minMatin: 300, maxMatin: 450 },
+  { id: "costaud", nom: "Costaud", desc: "Plus de 800 kcal", min: 800, max: 9999, minMatin: 450, maxMatin: 9999 },
 ];
 const PROTEINES = [
-  { id: "libre", nom: "Comme ça vient", desc: "Pas d'objectif précis", min: 0 },
-  { id: "riche", nom: "Riche en protéines", desc: "30 g ou plus par repas", min: 30 },
-  { id: "extra", nom: "Extra protéines", desc: "40 g ou plus par repas", min: 40 },
-  { id: "max", nom: "Protéines au max", desc: "50 g ou plus par repas", min: 50 },
+  { id: "libre", nom: "Comme ça vient", desc: "Pas d'objectif précis", min: 0, minMatin: 0 },
+  { id: "riche", nom: "Riche en protéines", desc: "30 g ou plus par repas", min: 30, minMatin: 15 },
+  { id: "extra", nom: "Extra protéines", desc: "40 g ou plus par repas", min: 40, minMatin: 20 },
+  { id: "max", nom: "Protéines au max", desc: "50 g ou plus par repas", min: 50, minMatin: 25 },
 ];
 // Chaque exclusion correspond à un tag de produit
 const EXCLUSIONS = [
   { cat: "Légumes & herbes", items: [["aubergine", "Aubergine"], ["brocoli", "Brocoli"], ["chou", "Chou"], ["champignon", "Champignons"], ["poivron", "Poivron"], ["coriandre", "Coriandre"], ["courgette", "Courgette"], ["carotte", "Carotte"], ["tomate", "Tomate"], ["oignon", "Oignon"], ["avocat", "Avocat"], ["patate_douce", "Patate douce"]] },
+  { cat: "Fruits", items: [["banane", "Banane"], ["pomme", "Pomme"]] },
   { cat: "Viandes & poissons", items: [["poisson", "Poisson"], ["fruits_de_mer", "Fruit de mer"], ["porc", "Porc"], ["boeuf", "Bœuf"], ["thon", "Thon"], ["saumon", "Saumon"]] },
   { cat: "Crémerie & œufs", items: [["lait", "Lait"], ["oeuf", "Œufs"], ["feta", "Feta"]] },
-  { cat: "Épicerie", items: [["pois_chiches", "Pois chiches"], ["lentilles", "Lentilles"], ["haricots", "Haricots rouges"], ["coco", "Lait de coco"], ["piment", "Piment"]] },
+  { cat: "Épicerie", items: [["pois_chiches", "Pois chiches"], ["lentilles", "Lentilles"], ["haricots", "Haricots rouges ou blancs"], ["coco", "Lait de coco"], ["piment", "Piment"], ["arachide", "Arachides"], ["coque", "Fruits à coque"], ["sesame", "Sésame"]] },
 ];
 const EQUIPEMENTS = [
   { id: "four", nom: "Four", icone: Microwave },
@@ -448,6 +586,7 @@ const EQUIPEMENTS = [
   { id: "mijoteuse", nom: "Mijoteuse", icone: CookingPot },
 ];
 const JOURS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
+const MOMENTS = ["Matin", "Midi", "Soir"];
 
 // Photos : d'abord ce dossier local, puis leur adresse en ligne, puis une illustration SVG.
 const DOSSIER_PHOTOS = "img/";
@@ -459,12 +598,24 @@ const urlPhoto = (photo) => photo.startsWith("http") ? photo : `https://images.u
    2. MOTEUR — filtres, portions, coût en caisse, génération du plan
    ════════════════════════════════════════════════════════════════════════════ */
 const P = Object.fromEntries(PRODUITS.map((x) => [x.id, x]));
+// Catalogue vivant : les recettes locales, plus celles importées (voir partie 3).
 const R = Object.fromEntries(RECETTES.map((x) => [x.id, x]));
-const NB_REPAS = JOURS.length * 2;
+let CATALOGUE = RECETTES;
+function chargerImportees(liste) {
+  for (const r of liste) R[r.id] = r;
+  CATALOGUE = [...RECETTES, ...liste];
+}
 
-const PREFS_DEFAUT = { enseigne: "lidl", personnes: 1, budget: 35, ambiances: ["rapide"], regimes: [], calories: "libre", proteines: "libre", exclusions: [], equipements: ["plaque", "four"] };
+// Un plan = 21 cases, 3 par jour (matin, midi, soir). Une case vaut null si elle est vide.
+const NB_CASES = JOURS.length * 3;
+const estMatin = (r) => r.repas === "matin";
+const nbRepas = (prefs) => JOURS.length * (prefs.petitDej ? 3 : 2);
+const nomCreneau = (s) => `${JOURS[Math.floor(s / 3)]} ${MOMENTS[s % 3].toLowerCase()}`;
 
-const tagsRecette = (r) => new Set(r.ing.flatMap(([id]) => P[id].tags));
+const PREFS_DEFAUT = { enseigne: "lidl", personnes: 1, budget: 40, petitDej: true, ambiances: ["rapide"], regimes: [], calories: "libre", proteines: "libre", exclusions: [], equipements: ["plaque", "four"] };
+
+// tagsTexte : allergènes repérés dans le texte d'une recette importée
+const tagsRecette = (r) => new Set([...r.ing.flatMap(([id]) => P[id].tags), ...(r.tagsTexte || [])]);
 
 // Filtres stricts : régimes, exclusions, équipement. Jamais assouplis.
 function estCompatible(r, prefs) {
@@ -483,16 +634,18 @@ function portion(r, f) {
     for (const k of ["kcal", "p", "g", "l"]) m[k] += (x[k] * grammes) / 100;
     m.prix += (q / x.pack) * x.prix;
   }
+  if (r.nut) for (const k of ["kcal", "p", "g", "l"]) if (r.nut[k] != null) m[k] = r.nut[k] * f; // macros exactes fournies par une API
   return { ing, ...m };
 }
 
 // Choisit la taille de portion la plus proche des objectifs calories et protéines.
 function adapter(r, prefs) {
   const cal = CALORIES.find((x) => x.id === prefs.calories), prot = PROTEINES.find((x) => x.id === prefs.proteines);
+  const [min, max, minP] = estMatin(r) ? [cal.minMatin, cal.maxMatin, prot.minMatin] : [cal.min, cal.max, prot.min];
   let choix = null;
   for (const f of [1, 0.85, 1.2, 1.4]) {
     const v = portion(r, f), kcal = Math.round(v.kcal);
-    const ecart = Math.max(0, cal.min - kcal, kcal - cal.max) / 100 + Math.max(0, prot.min - Math.round(v.p)) / 5;
+    const ecart = Math.max(0, min - kcal, kcal - max) / 100 + Math.max(0, minP - Math.round(v.p)) / 5;
     if (!choix || ecart < choix.ecart - 1e-9) choix = { ...v, recette: r, ecart };
   }
   return choix;
@@ -500,8 +653,8 @@ function adapter(r, prefs) {
 
 const MIN_CHOIX = 7;
 // Recettes proposables, avec un complément de recettes proches de l'objectif s'il y en a trop peu.
-function construirePool(prefs) {
-  const tous = RECETTES.filter((r) => estCompatible(r, prefs)).map((r) => adapter(r, prefs)).sort((a, b) => a.ecart - b.ecart);
+function construirePool(prefs, matin = false) {
+  const tous = CATALOGUE.filter((r) => estMatin(r) === matin && estCompatible(r, prefs)).map((r) => adapter(r, prefs)).sort((a, b) => a.ecart - b.ecart);
   const exacts = tous.filter((v) => v.ecart === 0);
   return exacts.length >= MIN_CHOIX ? exacts : tous.slice(0, MIN_CHOIX);
 }
@@ -536,13 +689,15 @@ function attrait(v, prefs, favoris) {
   return Math.min(communs, 2) * 3 + (r.af && prefs.equipements.includes("airfryer") ? 2 : 0) + (favoris.includes(r.id) ? 2 : 0) - v.ecart * 2;
 }
 
-// Recuit simulé : cherche 14 repas qui plaisent, varient, partagent leurs
-// ingrédients et dont le ticket (en paquets entiers) tient dans le budget.
-function genererPlan(prefs, achats = {}, favoris = []) {
-  const pool = construirePool(prefs);
-  if (!pool.length) return [];
+// Recuit simulé : cherche les repas de la semaine qui plaisent, varient, partagent
+// leurs ingrédients et dont le ticket (en paquets entiers) tient dans le budget.
+// garde : plan existant dont les cases remplies ne doivent pas bouger (facultatif).
+function genererPlan(prefs, achats = {}, favoris = [], garde = null) {
+  const matins = prefs.petitDej ? construirePool(prefs, true) : [], repas = construirePool(prefs);
+  if (!repas.length) return [];
+  const gardes = garde ? [...new Set(garde.filter(Boolean))].map((id) => adapter(R[id], prefs)) : [];
   const idx = {}, prods = [];
-  const vs = pool.map((v) => ({
+  const vs = [...matins, ...repas, ...gardes].map((v) => ({
     id: v.recette.id, temps: v.recette.temps, vedette: v.recette.ing[0][0],
     note: attrait(v, prefs, favoris) + Math.random() * 2.5,
     ing: v.ing.filter(([id]) => !P[id].basique || achats[id]).map(([id, q]) => {
@@ -550,51 +705,71 @@ function genererPlan(prefs, achats = {}, favoris = []) {
       return [idx[id], q * prefs.personnes];
     }),
   }));
-  const REPET = [0, 0, 2.5, 8, 16];
+  const alea = (n) => Math.floor(Math.random() * n);
+  const tirer = (s) => s % 3 ? matins.length + alea(repas.length) : alea(matins.length);
+  const debutGardes = matins.length + repas.length;
+  const libres = [];
+  const depart = () => Array.from({ length: NB_CASES }, (_, s) => {
+    if (garde && garde[s]) return debutGardes + gardes.findIndex((v) => v.recette.id === garde[s]);
+    return s % 3 || matins.length ? tirer(s) : -1;
+  });
+  for (let s = 0; s < NB_CASES; s++) if (!(garde && garde[s]) && (s % 3 || matins.length)) libres.push(s);
+  if (!libres.length) return garde.slice();
+  // Un petit-déjeuner peut revenir plus souvent qu'un plat sans lasser
+  const REPET = [0, 0, 2.5, 8, 16], REPET_MATIN = [0, 0, 1, 3.5, 8];
   const evaluer = (etat) => {
     const q = new Float64Array(prods.length), n = new Uint8Array(vs.length);
     let note = 0, cout = 0;
-    for (let s = 0; s < etat.length; s++) {
-      const v = vs[etat[s]];
-      n[etat[s]]++; note += v.note;
-      for (const [i, x] of v.ing) q[i] += x;
-      if (s % 2 === 0 && v.temps > 25) note -= 0.8;
-      if (s % 2 === 1) { if (etat[s] === etat[s - 1]) note -= 10; else if (v.vedette === vs[etat[s - 1]].vedette) note -= 1; }
-      if (s > 1 && etat[s] === etat[s - 2]) note -= 1.5;
+    for (let s = 0; s < NB_CASES; s++) {
+      const i = etat[s], k = s % 3;
+      if (i < 0) continue;
+      const v = vs[i];
+      n[i]++; note += v.note;
+      for (const [j, x] of v.ing) q[j] += x;
+      if (k === 0 && v.temps > 15) note -= 0.8;
+      if (k === 1 && v.temps > 25) note -= 0.8;
+      if (k === 2) { if (i === etat[s - 1]) note -= 10; else if (v.vedette === vs[etat[s - 1]].vedette) note -= 1; }
+      if (s > 2 && i === etat[s - 3]) note -= 1.5;
     }
-    for (const c of n) note -= c < 5 ? REPET[c] : 16 + (c - 4) * 9;
+    for (let i = 0; i < n.length; i++) { const c = n[i]; note -= c < 5 ? (i < matins.length ? REPET_MATIN : REPET)[c] : (i < matins.length ? 8 : 16) + (c - 4) * 9; }
     for (let i = 0; i < q.length; i++) if (q[i]) cout += Math.max(1, Math.ceil(q[i] / prods[i].pack - 1e-6)) * prods[i].prix;
     const trop = cout - prefs.budget;
     // Léger freinage dès 95 % du budget : garde de la marge pour « Changer »
     return note - Math.max(0, cout - prefs.budget * 0.95) * 1.5 - (trop > 0.004 ? 5 + trop * 7 : 0);
   };
-  const alea = (n) => Math.floor(Math.random() * n);
   let gagnant = null, max = -Infinity;
   for (let essai = 0; essai < 3; essai++) {
-    const etat = Array.from({ length: NB_REPAS }, () => alea(vs.length));
+    const etat = depart();
     let e = evaluer(etat);
-    const N = 14000;
+    if (e > max) { max = e; gagnant = etat.slice(); }
+    const N = 1000 * libres.length;
     for (let k = 0; k < N; k++) {
-      const T = 12 * Math.pow(0.012, k / N), a = alea(NB_REPAS), avantA = etat[a];
+      const T = 12 * Math.pow(0.012, k / N), a = libres[alea(libres.length)], avantA = etat[a];
       let b = -1, avantB;
-      if (Math.random() < 0.25) { b = alea(NB_REPAS); avantB = etat[b]; etat[a] = avantB; etat[b] = avantA; } else etat[a] = alea(vs.length);
+      if (Math.random() < 0.25) {
+        b = libres[alea(libres.length)];
+        if ((a % 3 === 0) !== (b % 3 === 0)) continue; // on n'échange pas un matin et un repas
+        avantB = etat[b]; etat[a] = avantB; etat[b] = avantA;
+      } else etat[a] = tirer(a);
       const e2 = evaluer(etat);
       if (e2 >= e || Math.random() < Math.exp((e2 - e) / T)) { e = e2; if (e > max) { max = e; gagnant = etat.slice(); } }
       else { etat[a] = avantA; if (b >= 0) etat[b] = avantB; }
     }
   }
-  return gagnant.map((i) => vs[i].id);
+  return gagnant.map((i) => i < 0 ? null : vs[i].id);
 }
 
-// Bouton « Changer » : autre recette compatible, d'abord parmi celles qui tiennent
+// Bouton « Changer » : autre recette compatible du même type (un petit-déjeuner ne
+// laisse place qu'à un petit-déjeuner), d'abord parmi celles qui tiennent
 // dans le budget (ou sous le total actuel s'il est déjà au-dessus). S'il n'y en a
 // plus de nouvelle, la moins chère des autres. dejaVus évite de tourner en rond.
 function trouverRemplacant(plan, creneau, prefs, achats, favoris, dejaVus) {
   const actuel = plan[creneau], plafond = Math.max(prefs.budget, construireListe(plan, prefs, achats).total) + 0.001;
-  const options = construirePool(prefs).filter((v) => v.recette.id !== actuel).map((v) => {
+  const jour = Math.floor(creneau / 3);
+  const options = construirePool(prefs, creneau % 3 === 0).filter((v) => v.recette.id !== actuel).map((v) => {
     const nouveau = plan.slice(); nouveau[creneau] = v.recette.id;
     const fois = plan.filter((id, i) => i !== creneau && id === v.recette.id).length;
-    const memeJour = plan[creneau ^ 1] === v.recette.id;
+    const memeJour = plan.some((id, i) => i !== creneau && Math.floor(i / 3) === jour && id === v.recette.id);
     return { id: v.recette.id, total: construireListe(nouveau, prefs, achats).total, note: attrait(v, prefs, favoris) - fois * 4 - (memeJour ? 10 : 0) };
   });
   const dedans = options.filter((o) => o.total <= plafond).sort((a, b) => b.note - a.note);
@@ -615,8 +790,307 @@ function quantite(produit, q) {
   return `${ent || !frac ? ent : ""}${ent && frac ? " " : ""}${frac} ${piece}${q >= 2 && !piece.startsWith("c.") ? "s" : ""}`;
 }
 
+const sansAccent = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/gi, "oe").toLowerCase();
+
 /* ════════════════════════════════════════════════════════════════════════════
-   3. INTERFACE
+   3. IMPORT DE RECETTES — recipeService
+   ────────────────────────────────────────────────────────────────────────────
+   Le trajet d'une recette :
+     fournisseur (TheMealDB, Spoonacular, ton serveur)
+       → recette « brute », au même format pour tous
+       → enrichirLidl() : produits Lidl, rayons, prix, portions, tags
+       → estCompatible() : régimes, allergies, exclusions, équipement
+       → affichage. S'il en manque, la base locale complète.
+
+   Format « brut » attendu d'un fournisseur (ou de ton serveur) :
+     { id, titre, photo, lien, matin, portions, temps,
+       ingredients: [{ nom: "chicken breast", mesure: "2" }],   // noms en anglais
+                    // ou [{ produit: "poulet", q: 300 }]        // identifiant de PRODUITS
+       etapes: ["…"], langue: "en" | "fr",
+       nut: { kcal, p, g, l } }   // par portion, facultatif
+   ════════════════════════════════════════════════════════════════════════════ */
+
+// Ingrédient anglais → produit Lidl. La première ligne qui correspond gagne : les cas
+// précis passent avant les cas généraux. null = ignoré (eau, sel, poivre). Un ingrédient
+// absent d'ici fait rejeter la recette : sans le connaître, on ne peut garantir ni
+// l'absence d'allergène, ni le prix.
+const LEXIQUE = [
+  [/^(sea |kosher |table |fine |coarse |rock )*salt( and pepper)?$|^((ground |freshly ground |black |white )*pepper|(hot |cold |warm |boiling |lukewarm )*water|ice( cubes)?|salt pepper)$/, null],
+  // Noms composés trompeurs, à traiter en premier
+  [/peanut butter/, "beurre_cacahuete"], [/coconut (milk|cream)/, "coco"], [/butter ?beans|cannellini|haricot beans|(dried )?white beans|navy beans/, "haricots_blancs"],
+  [/egg ?plants?|aubergine/, "aubergine"], [/fish sauce/, "nuoc_mam"], [/soy sauce|soya sauce|tamari/, "soja"], [/worcestershire/, "worcester"],
+  [/(sesame).*oil/, "huile_sesame"], [/sesame/, "sesame"], [/olive oil/, "huile"], [/(vegetable|sunflower|rapeseed|canola|corn) oil|^oil$|cooking oil/, "tournesol"],
+  [/hot ?sauce|(chilli|chili|cayenne|red pepper) ?(powder|flakes?|pepper)|cayenne|^(red |green |dried |fresh |birds eye )*(chilli|chili|chillies|chilies)s?$|jalapeno|scotch bonnet/, "piment"],
+  [/ginger.*(powder|ground)|(ground|dried) ginger/, "gingembre_moulu"], [/ginger/, "gingembre"], [/garlic (powder|granules|salt)/, "ail_poudre"], [/garlic/, "ail"],
+  [/onion (powder|salt)/, "ail_poudre", { non: true }], [/spring onions?|scallions?|green onions?/, "oignon_nouveau"], [/onions?|shallots?|challots?/, "oignon"],
+  [/(chicken|beef|lamb|veal) (stock|broth|bouillon)/, "bouillon_viande"], [/(vegetable )?(stock|broth|bouillon)( cubes?)?$/, "bouillon", { sauf: /fish|pork|dashi/ }],
+  [/ground coriander|coriander seeds?|coriander powder/, "coriandre_moulue"], [/coriander|cilantro/, "coriandre"],
+  // Viandes et poissons
+  [/ground beef|minced beef|beef mince|lean mince/, "boeuf"], [/(stewing|braising|chuck|beef) ?(steak|beef|brisket|shin|chuck)?$/, "boeuf_mijoter", { sauf: /corned/ }],
+  [/chicken (thighs?|legs?|drumsticks?)/, "cuisse"], [/^(boneless |skinless )*chicken( breasts?)?$/, "poulet"], [/turkey (breast|mince|fillet)/, "dinde"],
+  [/(ground|minced) pork|pork mince/, "porc_hache"], [/^pork( shoulder| loin| tenderloin)?$/, "porc"], [/^(pork )?sausages?$/, "chipolata"], [/chorizo/, "chorizo"],
+  [/bacon|lardons|pancetta/, "lardons"], [/^(cooked |parma )?ham$/, "jambon"],
+  [/prawns?|shrimps?/, "crevettes"], [/^(salmon|salmon fillets?)$/, "saumon"], [/^(white fish|cod|haddock|pollock|fish)( fillets?)?$/, "colin"], [/^(canned |tinned )?tuna$/, "thon"],
+  // Crémerie et œufs
+  [/^(free range |large |medium |beaten )*eggs?( whites?| yolks?)?( beaten)?$/, "oeuf"],
+  [/cream cheese|soft cheese/, "fromage_frais"], [/mascarpone/, "mascarpone"], [/creme fraiche|sour cream/, "creme_fraiche"], [/^((double|heavy|whipping|single|thickened) )*cream$/, "creme_entiere"],
+  [/greek yogh?urt|natural yogh?urt|^(plain |full fat )?yogh?urt$/, "yaourt_grec"], [/(condensed|evaporated|almond|soya?|oat|butter) ?milk/, null, { non: true }], [/^((whole|semi skimmed|skimmed|full fat) )*milk$/, "lait"],
+  [/^((unsalted|salted|melted|softened) )*butter$|^ghee$/, "beurre"], [/parmesan|pecorino/, "parmesan"], [/mozzarella/, "mozzarella"], [/^feta/, "feta"], [/^(gruyere|emmental|swiss cheese)$/, "emmental"], [/cheddar|^(grated )?cheese$|colby|monterey/, "cheddar"],
+  // Boulangerie et féculents
+  [/bread ?crumbs|panko/, "chapelure"], [/^(white |crusty |stale |sliced |thick )*(bread|toast|bread slices)$/, "pain_mie"], [/(brown|wholemeal|whole wheat|wholegrain|rye) bread/, "pain_complet"], [/baguette|french bread/, "baguette"],
+  [/tortillas?$|pita|naan|flat ?bread/, "wrap", { sauf: /corn/ }], [/buns?$|english muffins?/, "pain_burger"], [/puff pastry/, "feuilletee"],
+  [/corn ?flour|corn ?starch|^(potato )?starch$/, "maizena"], [/(rice|almond|gram|chickpea|buckwheat|rye|coconut|tapioca) flour/, null, { non: true }], [/flour/, "farine"],
+  [/spaghetti|linguine|tagliatelle|fettuccine/, "spaghetti"], [/macaroni|penne|fusilli|rigatoni|farfalle|^pasta$|bucatini/, "pates"], [/^(egg |udon |ramen |dried )?noodles$/, "nouilles"],
+  [/^((basmati|jasmine|long grain|white|cooked|brown|paella|arborio|sushi|risotto) )*rice$/, "riz"], [/couscous/, "couscous"], [/^((rolled|porridge|quick|jumbo|instant|ground) )*(oats|oatmeal)$/, "avoine"],
+  // Légumes et légumes secs
+  [/sweet potato/, "patate_douce"], [/potato(es)?$/, "pdt"], [/chick ?peas?|garbanzo/, "pois_chiches"], [/kidney beans|black beans|pinto beans/, "haricots"], [/lentils?/, "lentilles"], [/green beans|french beans/, "haricots_verts"], [/^(frozen |garden )?peas$/, "petits_pois"],
+  [/tomato(es)? (puree|paste)/, "concentre"], [/ketchup/, "ketchup"], [/(chopped|tinned|canned|diced|crushed|plum) tomato|tomato(es)? sauce|passata/, "pulpe"], [/cherry tomato|baby plum/, "tomate_cerise"], [/tomato/, "tomate", { sauf: /sun ?dried/ }],
+  [/^(small |large |baby )?carrots?$/, "carotte"], [/courgettes?|zucchini/, "courgette"], [/broccoli/, "brocoli"], [/mushrooms?$/, "champignon", { sauf: /shiitake|oyster|porcini|wood/ }],
+  [/^((red|green|yellow|orange|bell|sweet) )+peppers?$/, "poivron"], [/red cabbage/, "chou"], [/^(white |green |savoy )?cabbage$/, "chou_blanc"], [/leeks?/, "poireau"], [/cucumber/, "concombre"], [/^(celery|celery sticks?)$/, "celeri"],
+  [/spinach/, "epinards"], [/lettuce/, "salade"], [/avocado/, "avocat"], [/^(sweet ?corn|corn|corn kernels)$/, "mais"], [/olives?$/, "olives"],
+  // Fruits
+  [/banana/, "banane"], [/apples?$/, "pomme", { sauf: /pine/ }], [/^limes?( juice)?$/, "citron_vert"], [/^lemons?( juice| zest)?$/, "citron"], [/^oranges?( juice| zest)?$/, "orange"], [/raspberr|blueberr|blackberr|mixed berries|strawberr/, "fruits_rouges"], [/raisins|sultanas|currants/, "raisins"],
+  // Fruits à coque, sucré
+  [/almonds?$/, "amandes"], [/cashew/, "cajou"], [/walnuts?$|pecans?( nuts?)?$/, "noix"], [/peanuts?$/, "cacahuetes"], [/(dark|plain|bittersweet) chocolate|chocolate chips/, "chocolat"], [/\bjam$/, "confiture"],
+  [/honey|maple syrup|golden syrup/, "miel"], [/(caster|granulated|brown|icing|powdered|muscovado|demerara|soft|white|cane)? ?sugar$/, "sucre", { sauf: /palm|vanilla/ }],
+  [/baking powder|bicarbonate|baking soda/, "levure"], [/yeast/, "levure_boulanger"], [/vanilla/, "vanille"],
+  // Condiments, herbes et épices
+  [/mustard( powder)?$/, "moutarde"], [/mayonnaise/, "mayo"], [/^((red|white) wine|cider|apple cider|malt|white|rice|distilled|sherry)* ?vinegar$/, "vinaigre"],
+  [/paprika/, "paprika"], [/cumin/, "cumin"], [/turmeric/, "curcuma"], [/curry powder|garam masala/, "curry"], [/cinnamon/, "cannelle"], [/nutmeg/, "muscade"], [/allspice|cloves?$|mixed spice/, "quatre_epices"],
+  [/bay lea|^bay$/, "laurier"], [/parsley/, "persil"], [/^(fresh |dried )?mint/, "menthe"], [/basil/, "basilic"], [/chives/, "ciboulette"], [/thyme|oregano|rosemary|marjoram|italian seasoning|mixed herbs/, "herbes"],
+];
+
+// Repères de conversion en grammes : [par tasse américaine, par pièce]
+const REPERES = {
+  avoine: [90, 0], farine: [125, 0], maizena: [125, 0], sucre: [200, 0], riz: [185, 0], couscous: [175, 0], chapelure: [110, 0], beurre: [227, 113], emmental: [110, 0], cheddar: [110, 25], parmesan: [100, 0], mozzarella: [115, 125], feta: [150, 200],
+  poulet: [140, 170], cuisse: [140, 150], dinde: [140, 170], boeuf: [225, 125], boeuf_mijoter: [225, 200], porc: [225, 180], colin: [200, 130], saumon: [200, 125], crevettes: [150, 12], lardons: [150, 20], thon: [150, 110], chorizo: [130, 100],
+  courgette: [130, 250], carotte: [120, 80], pdt: [150, 150], patate_douce: [150, 250], poivron: [150, 180], aubergine: [100, 300], brocoli: [90, 400], champignon: [80, 18], chou: [90, 800], chou_blanc: [90, 900], poireau: [90, 180], concombre: [120, 350], celeri: [100, 45], tomate: [180, 110], tomate_cerise: [150, 15],
+  salade: [40, 400], epinards: [40, 0], oignon_nouveau: [60, 15], petits_pois: [140, 0], haricots_verts: [120, 0], mais: [150, 100], olives: [130, 4], coriandre: [16, 1], persil: [30, 1], ciboulette: [30, 1], noix: [110, 4], menthe: [30, 1], gingembre: [100, 15], raisins: [150, 0], amandes: [140, 1], cajou: [135, 1], cacahuetes: [145, 1], chocolat: [170, 0], fruits_rouges: [140, 5],
+  oignon: [150, 100], ail: [136, 4], banane: [150, 120], pomme: [120, 150], citron: [240, 60], citron_vert: [240, 60], orange: [240, 200], miel: [330, 8], pain_mie: [45, 25], baguette: [45, 250], nouilles: [100, 85], pates: [100, 0], spaghetti: [100, 0],
+};
+const FRACTIONS = { "½": ".5", "⅓": ".333", "⅔": ".667", "¼": ".25", "¾": ".75", "⅛": ".125", "⅜": ".375", "⅝": ".625", "⅞": ".875" };
+const CUILLERES = /^(tbsps?|tblsp|tbls?|tbs|tablespoons?)\b/, CAFE = /^(tsps?|teaspoons?)\b/;
+
+// « 1 1/2 cups », « 400g/14oz », « 2 large », « to serve » → grammes pour toute la recette
+function enGrammes(mesure, p) {
+  const m = mesure.toLowerCase().replace(/[½⅓⅔¼¾⅛⅜⅝⅞]/g, (c) => ` 0${FRACTIONS[c]} `).replace(/(\d+)\s*\/\s*(\d+)/g, (_, a, b) => ` ${a / b} `).replace(/(\d),(\d)/g, "$1.$2").replace(/\s+/g, " ").trim();
+  const [tasse, unite] = REPERES[p.id] || [240, 0], piece = p.poids || unite || 0;
+  const metrique = m.match(/([\d.]+)\s*(kgs?|g|grams?|gr|ml|cl|l|litres?|liters?)\b/);
+  if (metrique) {
+    const u = metrique[2], f = u.startsWith("k") || /^l/.test(u) ? 1000 : u === "cl" ? 10 : 1;
+    const fois = m.match(/^([\d.]+)\s*x\s/); // « 2 x 400g tins »
+    return +metrique[1] * f * (fois ? +fois[1] : 1);
+  }
+  const nb = m.match(/^(?:juice of |zest of |zest and juice of |grated zest of )?([\d.]+)(?:\s*(?:-|to|–)\s*([\d.]+)|\s+(0?\.\d+))?\s*(.*)$/);
+  const n = nb ? (nb[2] ? (+nb[1] + +nb[2]) / 2 : +nb[1] + (nb[3] ? +nb[3] : 0)) : 1, reste = nb ? nb[4] : m;
+  if (/^(pounds?|lbs?)\b/.test(reste)) return n * 454;
+  if (/^(ounces?|oz|fl oz)\b/.test(reste)) return n * 28;
+  if (/^cups?\b/.test(reste)) return n * tasse;
+  if (CUILLERES.test(reste)) return n * (p.piece === "c. à soupe" ? p.poids : tasse / 16);
+  if (CAFE.test(reste)) return n * (p.piece === "c. à café" ? p.poids : p.piece === "c. à soupe" ? p.poids / 3 : tasse / 48);
+  if (/^(quarts?)\b/.test(reste)) return n * 950;
+  if (/^(cans?|tins?|jars?|packets?|packs?|bags?|pots?|tubs?)\b/.test(reste)) return n * (p.u === "u" ? p.poids * p.pack : Math.min(p.pack, 400));
+  if (/pinch|dash|sprinkl|drops?|dusting/.test(m)) return n * 0.5;
+  if (/splash|drizzle/.test(m)) return n * 5;
+  if (/knob/.test(m)) return n * 15;
+  if (/handful|bunch/.test(m)) return n * 25;
+  if (/sprigs?|leaves|leaf/.test(m)) return n * (p.id === "laurier" ? p.poids : 1);
+  if (/slices?|strips?|florets?|rashers?/.test(reste) && (!piece || piece > 60)) return n * 25;
+  if (nb && piece) return n * piece;
+  if (nb) return n * 100; // nombre sans unité connue
+  return p.basique ? p.poids || 10 : tasse <= 30 ? 8 : /garnish|serve|topping|taste|sprinkl/.test(m) ? 20 : piece || 30;
+}
+
+const nettoyer = (s) => sansAccent(s).replace(/[^a-z ]+/g, " ").replace(/\s+/g, " ").trim();
+// { ok, produit } : produit = null si l'ingrédient est ignoré, ok = false s'il est inconnu
+function reconnaitre(nom) {
+  const n = nettoyer(nom);
+  for (const [motif, id, opt = {}] of LEXIQUE) if (motif.test(n) && !(opt.sauf && opt.sauf.test(n))) return { ok: !opt.non, produit: id ? P[id] : null };
+  return { ok: false };
+}
+
+// Filet de sécurité : allergènes cités dans le titre ou les étapes sans être dans la liste.
+// Mieux vaut écarter une recette de trop que laisser passer un aliment exclu.
+const ALERTES = [
+  [/\bpeanuts?\b/, ["arachide"]], [/\b(almonds?|cashews?|walnuts?|hazelnuts?|pecans?|pistachios?|nuts)\b/, ["coque"]], [/\b(sesame|tahini)\b/, ["sesame"]],
+  [/\b(prawns?|shrimps?|crab|lobster|mussels?|squid|clams?|seafood)\b/, ["fruits_de_mer"]], [/\b(fish|salmon|tuna|cod|haddock|anchov(y|ies))\b/, ["poisson"]],
+  [/\b(bacon|ham|pork|chorizo|sausages?|lard)\b/, ["viande", "porc"]], [/\bbeef(?! tomato)\b/, ["viande", "boeuf"]], [/\b(chicken|turkey|lamb|duck|meat)\b/, ["viande"]],
+  [/\b(milk|cream|cheese|yogh?urt|butter)\b/, ["lait"]], [/\beggs?\b(?! ?plants?)/, ["oeuf"]], [/\b(\w*bread\w*|flour|pasta|noodles|toast|couscous|soy sauce)\b/, ["gluten"]], [/\bmushrooms?\b/, ["champignon"]], [/\bcoconut\b/, ["coco"]],
+];
+
+function lireEtapes(texte) {
+  const propre = (x) => x.replace(/^\s*(step\s*\d+|\d+[.)]|▢|[-•*])\s*:?\s*/i, "").trim();
+  let l = texte.split(/\r?\n+/).map(propre).filter((x) => x.length > 12);
+  if (l.length < 3) { // un seul bloc : deux phrases par étape
+    const phrases = l.join(" ").replace(/([.!?])\s+(?=[A-Z])/g, "$1\n").split("\n"); l = [];
+    for (let i = 0; i < phrases.length; i += 2) l.push(phrases.slice(i, i + 2).join(" "));
+  }
+  if (l.length > 12) { // trop haché : on regroupe
+    const n = Math.ceil(l.length / 10);
+    l = l.reduce((r, x, i) => { if (i % n) r[r.length - 1] += ` ${x}`; else r.push(x); return r; }, []);
+  }
+  return l;
+}
+function estimerTemps(texte) {
+  let t = 5;
+  for (const m of texte.toLowerCase().matchAll(/(\d+)(?:\s*(?:-|–|to)\s*(\d+))?\s*(hours?|hrs?|minutes?|mins?)\b/g)) t += +(m[2] || m[1]) * (m[3].startsWith("h") ? 60 : 1);
+  return Math.max(10, Math.round(t / 5) * 5);
+}
+
+// Recette brute → recette LidlPlan, ou null si elle n'est pas exploitable.
+function enrichirLidl(b) {
+  const cumul = {}, texte = `${b.titre}. ${b.etapes.join(" ")}`.toLowerCase()
+    .replace(/coconut (milk|cream)/g, "coconut").replace(/(peanut|almond) butter/g, "$1").replace(/butter ?beans/g, "beans"); // pas des laitages
+  for (const x of b.ingredients) {
+    const { ok, produit } = x.produit ? { ok: !!P[x.produit], produit: P[x.produit] } : reconnaitre(x.nom);
+    if (!ok) return null;
+    if (!produit) continue;
+    const g = x.produit ? x.q * (produit.poids || 1) : enGrammes(x.mesure || "", produit);
+    if (!(g > 0)) return null;
+    cumul[produit.id] = (cumul[produit.id] || 0) + g;
+  }
+  // Bouillon donné en volume : un cube pour 50 cl
+  for (const id of ["bouillon", "bouillon_viande"]) if (cumul[id] > 40) cumul[id] /= 50;
+  // Huile de friture : on n'en absorbe qu'une petite partie
+  for (const id of ["huile", "tournesol"]) if (cumul[id] > 70) cumul[id] = 70;
+  const ids = Object.keys(cumul);
+  if (ids.filter((id) => !P[id].basique).length < 2 || b.etapes.length < 1) return null;
+
+  // TheMealDB ne donne pas le nombre de portions : on le déduit des calories totales
+  const kcalTotal = ids.reduce((s, id) => s + (P[id].kcal * cumul[id]) / 100, 0);
+  // et de la viande ou du poisson, pour ne jamais dépasser environ 180 g de viande ni 650 g d'assiette par personne.
+  const viande = ids.reduce((s, id) => s + (P[id].rayon === "viande" || ["colin", "saumon"].includes(id) ? cumul[id] : 0), 0);
+  const masse = ids.reduce((s, id) => s + cumul[id], 0);
+  const portions = b.portions || Math.min(16, Math.max(1, Math.round(kcalTotal / (b.matin ? 420 : 680)), Math.ceil(viande / 180), Math.ceil(masse / 650)));
+  const ing = ids.map((id) => {
+    const p = P[id], q = cumul[id] / portions;
+    // 3 c. à café d'une même épice au plus : au-delà, la mesure d'origine était un bouquet
+    return [id, p.u === "u" ? Math.min(p.basique && p.piece === "c. à café" ? 3 : 99, Math.max(0.25, Math.round((q / p.poids) * 4) / 4)) : Math.max(5, Math.round(q / 5) * 5)];
+  }).sort((a, c) => (P[a[0]].basique ? 1 : 0) - (P[c[0]].basique ? 1 : 0) || P[c[0]].prix / P[c[0]].pack * c[1] - P[a[0]].prix / P[a[0]].pack * a[1]);
+
+  const r = {
+    id: `api-${b.id}`, source: "api", nom: b.titre, photo: /^https:\/\//.test(b.photo || "") ? b.photo : "", lien: b.lien, langue: b.langue || "en",
+    temps: b.temps || estimerTemps(b.etapes.join(" ")), ing, etapes: b.etapes,
+    tagsTexte: [...new Set(ALERTES.filter(([m]) => m.test(texte)).flatMap(([, t]) => t))],
+    vo: b.ingredients.filter((x) => x.nom).map((x) => `${(x.mesure || "").trim()} ${x.nom}`.trim()),
+  };
+  if (b.matin) r.repas = "matin";
+  if (b.nut) r.nut = b.nut;
+  // Appareils déduits des étapes
+  const four = /\b(oven|bake|baked|roast|roasted|roasting)\b/.test(texte), plaque = /\b(pan|fry|fried|boil|boiling|simmer|saute|sauté|wok|skillet|saucepan|heat|griddle|hob)\b/.test(texte);
+  r.equip = [...(four ? [["four"]] : []), ...(plaque || !four ? [["plaque"]] : [])];
+  const v = portion(r, 1);
+  // Garde-fou : une conversion ratée donne des chiffres absurdes, on écarte
+  if (v.kcal < (b.matin ? 150 : 250) || v.kcal > 1100 || v.prix > 7 || r.temps > 150 || (cumul.sucre || 0) / portions > 40) return null;
+  const legumes = ing.reduce((s, [id, q]) => s + (P[id].rayon === "legumes" ? q * (P[id].poids || 1) : 0), 0);
+  r.tags = [r.temps <= 25 && "rapide", v.p >= (b.matin ? 15 : 30) && "proteine", legumes >= (b.matin ? 80 : 180) && v.kcal < 650 && "healthy", !b.matin && "monde", v.l > v.kcal * 0.045 && "gourmand"].filter(Boolean).slice(0, 3);
+  if (!r.tags.length) r.tags = ["gourmand"];
+  return r;
+}
+
+/* ── Appels réseau ───────────────────────────────────────────────────────── */
+async function lireJson(url, delai = 8000) {
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), delai);
+  try {
+    const rep = await fetch(url, { signal: stop.signal });
+    if (!rep.ok) throw new Error(`HTTP ${rep.status}`);
+    return await rep.json();
+  } finally { clearTimeout(t); }
+}
+const melanger = (l) => l.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+const FR_EN = { poulet: "chicken", boeuf: "beef", porc: "pork", saumon: "salmon", crevette: "prawn", crevettes: "prawn", poisson: "fish", thon: "tuna", dinde: "turkey", riz: "rice", pates: "pasta", nouilles: "noodle", soupe: "soup", salade: "salad", oeuf: "egg", oeufs: "egg", "pois chiches": "chickpea", lentilles: "lentil", haricots: "bean", champignon: "mushroom", champignons: "mushroom", "pomme de terre": "potato", "pommes de terre": "potato", aubergine: "aubergine", fromage: "cheese", tomate: "tomato", legumes: "vegetable", gratin: "bake", ragout: "stew", tourte: "pie", crepe: "pancake", crepes: "pancake", pancakes: "pancake", avoine: "oat", banane: "banana", pain: "bread", tartine: "toast" };
+const enAnglais = (t) => FR_EN[sansAccent(t.trim())] || t.trim();
+
+// Un fournisseur : actif() dit s'il est configuré, chercher() renvoie des recettes brutes.
+const FOURNISSEURS = {
+  themealdb: {
+    actif: () => !!API_KEYS.themealdb,
+    url: (chemin) => `https://www.themealdb.com/api/json/v1/${API_KEYS.themealdb}/${chemin}`,
+    brute: (m, matin) => ({
+      id: m.idMeal, titre: m.strMeal.trim(), photo: m.strMealThumb, lien: `https://www.themealdb.com/meal/${m.idMeal}`, matin, langue: "en",
+      ingredients: Array.from({ length: 20 }, (_, i) => ({ nom: (m[`strIngredient${i + 1}`] || "").trim(), mesure: m[`strMeasure${i + 1}`] || "" })).filter((x) => x.nom),
+      etapes: lireEtapes(m.strInstructions || ""),
+    }),
+    async chercher({ matin, texte, prefs, connus }) {
+      const u = this.url, complets = {}, aLire = new Set();
+      const lire = async (chemin) => (await lireJson(u(chemin))).meals || [];
+      let demandes;
+      if (texte) demandes = [`search.php?s=${encodeURIComponent(enAnglais(texte))}`, `filter.php?i=${encodeURIComponent(enAnglais(texte).replace(/ /g, "_"))}`];
+      else if (matin) demandes = ["filter.php?c=Breakfast", "search.php?s=pancake", "search.php?s=porridge", "search.php?s=toast", "search.php?s=omelette", "search.php?s=egg"];
+      else {
+        const vege = prefs.regimes.includes("vegetarien"), peche = prefs.regimes.includes("pescetarien");
+        const cats = vege ? ["Vegetarian", "Vegan", "Side"] : peche ? ["Seafood", "Vegetarian", "Vegan"] : melanger(["Chicken", "Beef", "Pasta", "Vegetarian", "Seafood", "Pork"]).slice(0, 3);
+        demandes = cats.map((c) => `filter.php?c=${c}`);
+      }
+      const rep = await Promise.allSettled(demandes.map(lire));
+      if (rep.every((x) => x.status === "rejected")) throw rep[0].reason;
+      for (const m of rep.flatMap((x) => x.status === "fulfilled" ? x.value : [])) {
+        if (connus.has(m.idMeal)) continue;
+        if (m.strInstructions) complets[m.idMeal] = m; else aLire.add(m.idMeal);
+      }
+      for (const id of Object.keys(complets)) aLire.delete(id);
+      // filter.php ne donne que le titre : on va chercher le détail, 24 plats au plus
+      const details = await Promise.allSettled(melanger([...aLire]).slice(0, 24).map((id) => lire(`lookup.php?i=${id}`)));
+      const tous = [...Object.values(complets), ...details.flatMap((x) => x.status === "fulfilled" ? x.value : [])];
+      const ecarte = matin ? /soup|curry|noodle|salad|burger|stew|chicken|beef|pork|eggplant/i : /$^/;
+      return tous.filter((m) => !ecarte.test(m.strMeal) && (matin || !["Dessert", "Breakfast"].includes(m.strCategory))).map((m) => this.brute(m, matin));
+    },
+  },
+  // Macros exactes par portion. S'active dès que API_KEYS.spoonacular est rempli.
+  spoonacular: {
+    actif: () => !!API_KEYS.spoonacular,
+    async chercher({ matin, texte, connus }) {
+      const q = new URLSearchParams({ apiKey: API_KEYS.spoonacular, number: "10", sort: "random", type: matin ? "breakfast" : "main course", addRecipeInformation: "true", addRecipeNutrition: "true", fillIngredients: "true", instructionsRequired: "true", ...(texte ? { query: enAnglais(texte) } : {}) });
+      const j = await lireJson(`https://api.spoonacular.com/recipes/complexSearch?${q}`);
+      const macro = (r, n) => ((r.nutrition && r.nutrition.nutrients) || []).filter((x) => x.name === n).map((x) => x.amount)[0];
+      return (j.results || []).filter((r) => !connus.has(`sp${r.id}`)).map((r) => ({
+        id: `sp${r.id}`, titre: r.title, photo: r.image, lien: r.sourceUrl, matin, langue: "en", portions: r.servings, temps: r.readyInMinutes,
+        ingredients: (r.extendedIngredients || []).map((x) => ({ nom: x.nameClean || x.name, mesure: `${x.measures.metric.amount} ${x.measures.metric.unitShort}` })),
+        etapes: (r.analyzedInstructions || []).flatMap((x) => x.steps.map((e) => e.step)),
+        nut: { kcal: macro(r, "Calories"), p: macro(r, "Protein"), g: macro(r, "Carbohydrates"), l: macro(r, "Fat") },
+      }));
+    },
+  },
+  // Ton propre serveur (Marmiton, Lidl Cuisine…) : GET {API_SERVEUR}?matin=1&q=curry
+  // Il renvoie un tableau JSON de recettes au format « brut » décrit plus haut.
+  serveur: {
+    actif: () => !!API_SERVEUR,
+    async chercher({ matin, texte, connus }) {
+      const j = await lireJson(`${API_SERVEUR}?${new URLSearchParams({ matin: matin ? "1" : "0", q: texte || "" })}`);
+      return j.filter((b) => b && b.id && b.titre && Array.isArray(b.ingredients) && Array.isArray(b.etapes) && !connus.has(String(b.id))).map((b) => ({ ...b, matin }));
+    },
+  },
+};
+
+const MAX_IMPORT = 6, MAX_CATALOGUE = 60;
+const recipeService = {
+  // Recettes déjà lues pendant cette visite : une nouvelle recherche en propose d'autres
+  lues: new Set(),
+  /* Renvoie toujours un résultat, jamais d'erreur :
+     { importees: recettes API compatibles, secours: recettes locales, panne: bool } */
+  async chercher({ matin, texte = "", prefs, plan }) {
+    const connus = new Set([...(texte ? [] : this.lues), ...CATALOGUE.map((r) => String(r.mealdb || r.id.replace(/^api-/, "")))]);
+    const actifs = Object.values(FOURNISSEURS).filter((f) => f.actif());
+    const rep = await Promise.allSettled(actifs.map((f) => f.chercher({ matin, texte, prefs, connus })));
+    const brutes = rep.flatMap((x) => x.status === "fulfilled" ? x.value : []);
+    const importees = [];
+    for (const b of melanger(brutes)) {
+      if (importees.length >= MAX_IMPORT) break;
+      this.lues.add(String(b.id));
+      let r = null;
+      try { r = enrichirLidl(b); } catch (_) { /* recette mal formée : ignorée */ }
+      if (r && estCompatible(r, prefs) && !importees.some((x) => x.id === r.id)) importees.push(r);
+    }
+    // Secours : recettes locales compatibles, absentes du plan
+    const mot = sansAccent(texte.trim());
+    const local = importees.length >= 3 ? [] : melanger(RECETTES.filter((r) => estMatin(r) === matin && estCompatible(r, prefs) && !plan.includes(r.id)));
+    const trouves = mot ? local.filter((r) => sansAccent(`${r.nom} ${r.ing.map(([id]) => P[id].nom).join(" ")}`).includes(mot)) : local;
+    return { importees, secours: trouves.slice(0, 5 - importees.length), panne: rep.every((x) => x.status === "rejected") };
+  },
+};
+
+/* ════════════════════════════════════════════════════════════════════════════
+   4. INTERFACE
    ════════════════════════════════════════════════════════════════════════════ */
 const STYLES = `
 .lp{font-family:Figtree,ui-sans-serif,system-ui,sans-serif;color:#111827;-webkit-font-smoothing:antialiased}
@@ -628,6 +1102,8 @@ const STYLES = `
 @keyframes lp-panier{0%,100%{transform:translateY(0)}50%{transform:translateY(4px)}}
 @keyframes lp-entree{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .lp .chute{animation:lp-chute 1.25s cubic-bezier(.3,.9,.4,1) infinite both}
+@keyframes lp-tour{to{transform:rotate(360deg)}}
+.lp .tourne{animation:lp-tour 1s linear infinite}
 .lp .panier{animation:lp-panier 1.25s ease-in-out infinite}
 .lp .entree{animation:lp-entree .25s ease-out}
 @media(prefers-reduced-motion:reduce){.lp *{animation:none!important;transition:none!important}}
@@ -649,7 +1125,7 @@ function Logo() {
 
 // Photo locale → Unsplash → illustration SVG
 function Photo({ recette, className = "" }) {
-  const sources = recette.photo ? [`${DOSSIER_PHOTOS}${recette.id}.jpg`, urlPhoto(recette.photo)] : [];
+  const sources = !recette.photo ? [] : recette.source === "api" ? [recette.photo] : [`${DOSSIER_PHOTOS}${recette.id}.jpg`, urlPhoto(recette.photo)];
   const [i, setI] = useState(0);
   useEffect(() => setI(0), [recette.id]);
   if (sources[i]) return <img src={sources[i]} alt="" loading="lazy" onError={() => setI(i + 1)} className={`object-cover bg-[#E8EFE9] ${className}`} />;
@@ -677,11 +1153,11 @@ function Choix({ actif, onClick, icone: Icone, titre, desc, radio, disabled }) {
 }
 
 const niveauBudget = (p) => {
-  const parTete = p.budget / p.personnes;
-  if (parTete < 24) return { nom: "Budget très serré", cls: "bg-[#FDE8E8] text-[#9B1C1C]", aide: "C'est peu pour 14 repas. On cherchera le plan le moins cher possible, sans garantir de rester dessous." };
-  if (parTete < 40) return { nom: "Budget serré", cls: "bg-[#FEF08A] text-[#5F4500]", aide: "Faisable : certains plats reviendront pour finir les paquets entamés." };
-  if (parTete < 60) return { nom: "Budget équilibré", cls: "bg-[#DDF0E2] text-[#1E5C3A]", aide: "De quoi varier presque tous les repas." };
-  return { nom: "Budget confort", cls: "bg-[#DCE9F7] text-[#003F87]", aide: "Aucun compromis : viande, poisson et 14 plats différents." };
+  const parTete = p.budget / p.personnes, [bas, moyen, haut] = p.petitDej ? [30, 47, 68] : [24, 40, 60];
+  if (parTete < bas) return { nom: "Budget très serré", cls: "bg-[#FDE8E8] text-[#9B1C1C]", aide: `C'est peu pour ${nbRepas(p)} repas. On cherchera le plan le moins cher possible, sans garantir de rester dessous.` };
+  if (parTete < moyen) return { nom: "Budget serré", cls: "bg-[#FEF08A] text-[#5F4500]", aide: "Faisable : certains plats reviendront pour finir les paquets entamés." };
+  if (parTete < haut) return { nom: "Budget équilibré", cls: "bg-[#DDF0E2] text-[#1E5C3A]", aide: "De quoi varier presque tous les repas." };
+  return { nom: "Budget confort", cls: "bg-[#DCE9F7] text-[#003F87]", aide: "Aucun compromis : viande, poisson et des plats différents à chaque repas." };
 };
 const bascule = (liste, x) => liste.includes(x) ? liste.filter((y) => y !== x) : [...liste, x];
 
@@ -691,7 +1167,7 @@ function EtapeMagasin({ prefs, maj }) {
     <div role="radiogroup" aria-label="Magasin" className="space-y-3">
       <div className="relative rounded-2xl overflow-hidden h-44">
         <Photo recette={R["power-bowl"]} className="absolute inset-0 h-full w-full" />
-        <span className="absolute left-3 bottom-3 rounded-full bg-[#FEF08A] text-[#5F4500] font-bold text-[14px] px-3 py-1.5">14 repas, une seule liste</span>
+        <span className="absolute left-3 bottom-3 rounded-full bg-[#FEF08A] text-[#5F4500] font-bold text-[14px] px-3 py-1.5">{nbRepas(prefs)} repas, une seule liste</span>
       </div>
       <Choix radio actif={prefs.enseigne === "lidl"} onClick={() => maj({ enseigne: "lidl" })} icone={Store} titre="Lidl" desc="Catalogue complet, rayon par rayon" />
       <Choix radio actif={prefs.enseigne === "lidlplus"} onClick={() => maj({ enseigne: "lidlplus" })} icone={BadgeCheck} titre="Lidl avec Lidl Plus" desc="On te rappelle de scanner ta carte en caisse" />
@@ -717,12 +1193,15 @@ function EtapePersonnes({ prefs, maj }) {
 function EtapeBudget({ prefs, maj }) {
   const niv = niveauBudget(prefs);
   return (
+    <div className="space-y-3">
+    <Choix actif={prefs.petitDej} onClick={() => maj({ petitDej: !prefs.petitDej })} icone={Coffee} titre="Petits-déjeuners inclus" desc={prefs.petitDej ? "21 repas : matin, midi et soir" : "14 repas : midi et soir seulement"} />
     <div className={`${CARTE} p-6`}>
       <p className="text-center"><span className="num text-6xl font-extrabold">{prefs.budget} €</span><span className="text-[#5B6472] text-lg"> / semaine</span></p>
       <p className="text-center mt-3"><span className={`inline-block rounded-full px-3 py-1 text-[14px] font-bold ${niv.cls}`}>{niv.nom}</span></p>
       <input id="budget" type="range" min="25" max="200" step="5" value={prefs.budget} aria-label="Budget par semaine" aria-valuetext={`${prefs.budget} euros par semaine`} onChange={(e) => maj({ budget: +e.target.value })} className="w-full h-11 mt-4 cursor-pointer" />
       <div className="flex justify-between text-[14px] text-[#5B6472] num"><span>25 €</span><span>200 €</span></div>
-      <p className="mt-5 pt-4 border-t border-[#E5E7EB] text-[15px] leading-snug"><b className="num">{euros(prefs.budget / prefs.personnes / NB_REPAS)}</b> par personne et par repas. {niv.aide}</p>
+      <p className="mt-5 pt-4 border-t border-[#E5E7EB] text-[15px] leading-snug"><b className="num">{euros(prefs.budget / prefs.personnes / nbRepas(prefs))}</b> par personne et par repas. {niv.aide}</p>
+    </div>
     </div>
   );
 }
@@ -746,7 +1225,6 @@ function EtapeRegime({ prefs, maj }) {
 const listeRadio = (options, cle, nom) => ({ prefs, maj }) => (
   <div role="radiogroup" aria-label={nom} className="space-y-3">{options.map((o) => <Choix key={o.id} radio actif={prefs[cle] === o.id} onClick={() => maj({ [cle]: o.id })} titre={o.nom} desc={o.desc} />)}</div>
 );
-const sansAccent = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/gi, "oe").toLowerCase();
 function EtapeExclusions({ prefs, maj }) {
   const [rech, setRech] = useState("");
   const groupes = EXCLUSIONS.map((c) => ({ ...c, items: c.items.filter(([, n]) => sansAccent(n).includes(sansAccent(rech.trim()))) })).filter((c) => c.items.length);
@@ -786,11 +1264,11 @@ const noms = (liste, ids) => liste.filter((x) => ids.includes(x.id)).map((x) => 
 const ETAPES = [
   { id: "magasin", nom: "Magasin", titre: "Où fais-tu tes courses ?", aide: "On cale les produits et les prix sur ton magasin.", C: EtapeMagasin, resume: (p) => p.enseigne === "lidlplus" ? "Lidl avec Lidl Plus" : "Lidl" },
   { id: "personnes", nom: "Personnes", titre: "Tu cuisines pour combien ?", aide: "Les quantités s'adaptent à chaque recette.", C: EtapePersonnes, resume: (p) => `${p.personnes} personne${p.personnes > 1 ? "s" : ""}` },
-  { id: "budget", nom: "Budget", titre: "Ton budget pour la semaine ?", aide: "Pour 14 repas, midi et soir.", C: EtapeBudget, resume: (p) => `${p.budget} € par semaine` },
+  { id: "budget", nom: "Budget & repas", titre: "Ton budget pour la semaine ?", aide: "Petits-déjeuners compris, si tu les gardes.", C: EtapeBudget, resume: (p) => `${p.budget} € par semaine, ${p.petitDej ? "petits-déjeuners inclus" : "midi et soir seulement"}` },
   { id: "ambiance", nom: "Ambiance", titre: "Tu as envie de quoi ?", aide: "Choisis jusqu'à 3 ambiances.", C: EtapeAmbiance, resume: (p) => noms(AMBIANCES, p.ambiances) || "Surprends-moi" },
   { id: "regime", nom: "Régimes & allergies", titre: "Un régime ou une allergie ?", aide: "Tu peux en combiner plusieurs.", C: EtapeRegime, resume: (p) => noms(REGIMES, p.regimes) || "Aucun" },
-  { id: "calories", nom: "Assiette idéale", titre: "Ton assiette idéale ?", aide: "Calories par personne et par repas.", C: listeRadio(CALORIES, "calories", "Calories par repas"), resume: (p) => noms(CALORIES, [p.calories]) },
-  { id: "proteines", nom: "Protéines", titre: "Un objectif protéines ?", aide: "Par personne et par repas.", C: listeRadio(PROTEINES, "proteines", "Objectif protéines"), resume: (p) => noms(PROTEINES, [p.proteines]) },
+  { id: "calories", nom: "Assiette idéale", titre: "Ton assiette idéale ?", aide: "Calories par personne, midi et soir. Le matin reste plus léger.", C: listeRadio(CALORIES, "calories", "Calories par repas"), resume: (p) => noms(CALORIES, [p.calories]) },
+  { id: "proteines", nom: "Protéines", titre: "Un objectif protéines ?", aide: "Par personne, midi et soir. La cible du matin est réduite de moitié.", C: listeRadio(PROTEINES, "proteines", "Objectif protéines"), resume: (p) => noms(PROTEINES, [p.proteines]) },
   { id: "exclusions", nom: "Je n'aime pas", titre: "Qu'est-ce que tu n'aimes pas ?", aide: "Aucune recette n'en contiendra.", C: EtapeExclusions, resume: (p) => p.exclusions.length ? EXCLUSIONS.flatMap((c) => c.items).filter(([id]) => p.exclusions.includes(id)).map(([, n]) => n).join(", ") : "Rien à écarter" },
   { id: "equipement", nom: "Équipement", titre: "Tu cuisines avec quoi ?", aide: "Coche tout ce que tu as.", C: EtapeEquipement, resume: (p) => noms(EQUIPEMENTS, p.equipements), ok: (p) => p.equipements.length > 0 },
 ];
@@ -855,8 +1333,8 @@ function LigneRecette({ v, sur, onClick }) {
       <Photo recette={r} className="w-[118px] shrink-0 self-stretch min-h-[132px]" />
       <span className="flex-1 min-w-0 p-3 flex flex-col">
         {sur && <span className="text-[13px] font-semibold text-[#5B6472]">{sur}</span>}
-        <span className="font-bold text-[16px] leading-tight">{r.nom}</span>
-        <span className="mt-1.5 flex flex-wrap gap-1">{r.tags.slice(0, 2).map((t) => <span key={t} className="rounded-full bg-[#EDF5EF] text-[#1E5C3A] text-[13px] font-semibold px-2">{TAG_COURT[t]}</span>)}</span>
+        <span lang={r.langue} className="font-bold text-[16px] leading-tight">{r.nom}</span>
+        <span className="mt-1.5 flex flex-wrap gap-1">{r.source === "api" && <span className="rounded-full bg-[#DCE9F7] text-[#003F87] text-[13px] font-semibold px-2">API</span>}{r.tags.slice(0, 2).map((t) => <span key={t} className="rounded-full bg-[#EDF5EF] text-[#1E5C3A] text-[13px] font-semibold px-2">{TAG_COURT[t]}</span>)}</span>
         <span className="mt-auto pt-2 flex items-center gap-3 text-[14px] text-[#5B6472] num">
           <span className="inline-flex items-center gap-1"><Clock size={14} aria-hidden="true" />{r.temps} min</span>
           {v.nb && <span className="inline-flex items-center gap-1" aria-label={`${v.nb} portion${v.nb > 1 ? "s" : ""}`}><Users size={14} aria-hidden="true" />{v.nb}</span>}
@@ -867,15 +1345,28 @@ function LigneRecette({ v, sur, onClick }) {
   );
 }
 
-function OngletPlan({ prefs, plan, liste, ouvrir, voirListe, refaire, versPrefs }) {
-  const pool = useMemo(() => construirePool(prefs), [prefs]);
+// Filtre Tous / Matin / Midi / Soir ; valeur = null ou un indice de MOMENTS
+function FiltreMoments({ valeur, changer, moments }) {
+  return (
+    <div role="group" aria-label="Filtrer par repas" className="flex flex-wrap gap-2">
+      {[null, ...moments].map((k) => { const on = valeur === k; return (
+        <button key={String(k)} type="button" aria-pressed={on} onClick={() => changer(k)} className={`min-h-[44px] rounded-full border px-4 text-[15px] font-semibold ${on ? "bg-[#1E5C3A] border-[#1E5C3A] text-white" : "bg-white border-[#D1D5DB] hover:border-[#6B7280]"}`}>{k === null ? "Tous" : MOMENTS[k]}</button>); })}
+    </div>
+  );
+}
+
+function OngletPlan({ prefs, plan, liste, importees, filtre, setFiltre, annonce, activerMatin, fermerAnnonce, importer, ouvrir, voirListe, refaire, versPrefs }) {
+  const pool = useMemo(() => construirePool(prefs), [prefs, importees]);
+  const sansMatin = useMemo(() => prefs.petitDej && !construirePool(prefs, true).length, [prefs, importees]);
+  const moments = prefs.petitDej && !sansMatin ? [0, 1, 2] : [1, 2];
+  const vus = moments.includes(filtre) ? [filtre] : moments;
   if (!plan.length) return (
     <div className="px-4 pt-6">
       <Logo />
       <div className={`${CARTE} mt-6 p-6 text-center`}><TriangleAlert size={36} className="mx-auto text-[#A16207]" aria-hidden="true" /><h1 className="mt-3 text-2xl font-extrabold">Aucune recette ne passe tes filtres</h1><p className="mt-2 mb-5 text-[#5B6472]">On n'assouplit jamais un régime ou une exclusion. Retire un aliment écarté ou ajoute un appareil.</p><button type="button" className={BTN} onClick={versPrefs}>Modifier mes préférences</button></div>
     </div>);
   const diff = prefs.budget - liste.total, ok = diff > -0.005;
-  const approx = plan.filter((id) => adapter(R[id], prefs).ecart > 0).length;
+  const approx = plan.filter((id) => id && adapter(R[id], prefs).ecart > 0).length;
   return (
     <>
       <section className="bg-[#1E5C3A] text-white px-4 pt-5 pb-5">
@@ -887,14 +1378,22 @@ function OngletPlan({ prefs, plan, liste, ouvrir, voirListe, refaire, versPrefs 
           <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[14px] font-bold ${ok ? "bg-[#C9EFD3] text-[#14532D]" : "bg-[#FEF08A] text-[#5F4500]"}`}>{ok ? <><Check size={16} strokeWidth={3} aria-hidden="true" />Dans ton budget</> : <><TriangleAlert size={16} aria-hidden="true" />{euros(-diff)} de trop</>}</span>
         </div>
         <div className="mt-4 h-2.5 rounded-full bg-white/20 overflow-hidden" aria-hidden="true"><div className={`h-full rounded-full ${ok ? "bg-[#8FE0A6]" : "bg-[#EAB308]"}`} style={{ width: `${Math.min(100, (liste.total / prefs.budget) * 100)}%` }} /></div>
-        <p className="mt-2 text-[14px] text-white/85 leading-snug">{ok ? `Il te reste ${euros(Math.max(0, diff))}. ` : "Pas de plan moins cher trouvé avec tes filtres. "}Total en paquets entiers, hors basiques de placard.</p>
+        <p className="mt-2 text-[14px] text-white/85 leading-snug">{ok ? `Il te reste ${euros(Math.max(0, diff))}. ` : "Refais le plan ou augmente ton budget. "}Total en paquets entiers, hors basiques de placard.</p>
         <button type="button" onClick={voirListe} className="mt-4 w-full min-h-[60px] rounded-2xl bg-[#FEF08A] text-[#111827] px-4 flex items-center gap-3 font-bold text-[17px] hover:bg-[#FDE047]"><ShoppingBasket aria-hidden="true" />Liste de courses<span className="ml-auto num rounded-full bg-[#1E5C3A] text-white text-[14px] px-3 py-1">{liste.acheter.length} articles</span><ChevronRight size={20} aria-hidden="true" /></button>
       </section>
       <div className="px-4 pt-5">
+        {annonce && <div className="mb-4 rounded-2xl bg-[#DCE9F7] p-4">
+          <p className="font-bold flex items-center gap-2 text-[#003F87]"><Coffee size={18} aria-hidden="true" />Nouveau : les petits-déjeuners</p>
+          <p className="mt-1 text-[15px] leading-snug">Ajoute 7 matins à ta semaine. Tes midis et tes soirs ne bougent pas.</p>
+          <div className="mt-3 flex gap-2"><button type="button" onClick={activerMatin} className="min-h-[44px] rounded-xl bg-[#1E5C3A] text-white font-bold px-4 hover:bg-[#174a2e]">Ajouter les matins</button><button type="button" onClick={fermerAnnonce} className="min-h-[44px] px-3 font-semibold">Non merci</button></div>
+        </div>}
+        <FiltreMoments valeur={moments.includes(filtre) ? filtre : null} changer={setFiltre} moments={moments} />
+        <button type="button" onClick={importer} className="mt-1 mb-4 min-h-[44px] inline-flex items-center gap-2 text-[15px] font-semibold text-[#1E5C3A] underline underline-offset-4"><Download size={17} aria-hidden="true" />Importer de nouvelles recettes</button>
+        {sansMatin && <p className="mb-4 flex gap-2 rounded-2xl bg-[#FEF9C3] p-3.5 text-[15px] leading-snug text-[#5F4500]"><Info size={18} className="shrink-0 mt-0.5" aria-hidden="true" /><span>Aucun petit-déjeuner ne passe tes filtres : seuls les midis et les soirs sont planifiés.</span></p>}
         {(approx > 0 || pool.length < MIN_CHOIX) && <p className="mb-4 flex gap-2 rounded-2xl bg-[#FEF9C3] p-3.5 text-[15px] leading-snug text-[#5F4500]"><Info size={18} className="shrink-0 mt-0.5" aria-hidden="true" /><span>{pool.length < MIN_CHOIX ? `Seulement ${pool.length} recette${pool.length > 1 ? "s passent" : " passe"} tes filtres : elles reviennent dans la semaine. ` : ""}{approx > 0 ? `${approx} repas s'écarte${approx > 1 ? "nt" : ""} un peu de ta cible calories ou protéines. Régimes et exclusions restent respectés.` : ""}</span></p>}
         {JOURS.map((jour, j) => (
           <section key={jour} className="mb-6"><h2 className="mb-2.5 text-[22px] font-extrabold tracking-tight">{jour}</h2>
-            <div className="space-y-2.5">{["Midi", "Soir"].map((m, k) => { const s = j * 2 + k; return <LigneRecette key={s} v={{ ...adapter(R[plan[s]], prefs), nb: prefs.personnes }} sur={m} onClick={() => ouvrir({ creneau: s })} />; })}</div>
+            <div className="space-y-2.5">{vus.map((k) => { const s = j * 3 + k; return plan[s] && <LigneRecette key={s} v={{ ...adapter(R[plan[s]], prefs), nb: prefs.personnes }} sur={MOMENTS[k]} onClick={() => ouvrir({ creneau: s })} />; })}</div>
           </section>))}
         <p className="text-[14px] text-[#5B6472] leading-snug">Le prix par assiette compte seulement ce que tu utilises. Chaque prix est daté dans la liste de courses. Il a pu changer depuis.</p>
       </div>
@@ -908,6 +1407,8 @@ function Fiche({ fiche, prefs, plan, favoris, basculerFavori, changer, placer, f
   const [choisir, setChoisir] = useState(false);
   const ref = useRef(null), defilant = useRef(null);
   const v = adapter(r, prefs), fav = favoris.includes(r.id), n = prefs.personnes;
+  const api = r.source === "api", matin = estMatin(r), anglais = r.langue === "en";
+  const cases = plan.map((_, s) => s).filter((s) => plan[s] && (s % 3 === 0) === matin);
   const aAF = r.af && prefs.equipements.includes("airfryer"), compatible = estCompatible(r, prefs);
   useEffect(() => {
     const avant = document.activeElement, defil = document.body.style.overflow;
@@ -918,7 +1419,7 @@ function Fiche({ fiche, prefs, plan, favoris, basculerFavori, changer, placer, f
   const clavier = (e) => {
     if (e.key === "Escape") fermer();
     if (e.key !== "Tab") return;
-    const f = [...ref.current.querySelectorAll("button:not(:disabled), a[href]")], a = document.activeElement;
+    const f = [...ref.current.querySelectorAll("button:not(:disabled), a[href], summary")], a = document.activeElement;
     if (e.shiftKey && (a === f[0] || a === ref.current)) { e.preventDefault(); f[f.length - 1].focus(); }
     else if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
   };
@@ -936,9 +1437,9 @@ function Fiche({ fiche, prefs, plan, favoris, basculerFavori, changer, placer, f
       </div>
       <div key={r.id} className="entree px-4 pt-5 pb-10">
         <div>
-          {fiche.creneau != null && <p className="text-[15px] font-semibold text-[#5B6472]">{JOURS[fiche.creneau >> 1]} {fiche.creneau % 2 ? "soir" : "midi"}</p>}
-          <h1 className="text-[30px] leading-[1.1] font-extrabold tracking-tight">{r.nom}</h1>
-          <p className="mt-2.5 flex flex-wrap gap-1.5">{r.tags.map((t) => <span key={t} className="rounded-full bg-[#EDF5EF] text-[#1E5C3A] text-[14px] font-semibold px-2.5 py-0.5">{TAG_COURT[t]}</span>)}</p>
+          {fiche.creneau != null && <p className="text-[15px] font-semibold text-[#5B6472]">{nomCreneau(fiche.creneau)}</p>}
+          <h1 lang={r.langue} className="text-[30px] leading-[1.1] font-extrabold tracking-tight">{r.nom}</h1>
+          <p className="mt-2.5 flex flex-wrap gap-1.5"><span className={`rounded-full text-[14px] font-semibold px-2.5 py-0.5 ${api ? "bg-[#DCE9F7] text-[#003F87]" : "bg-[#F3F4F6] text-[#374151]"}`}>Source : {api ? "API" : "LidlPlan"}</span>{r.tags.map((t) => <span key={t} className="rounded-full bg-[#EDF5EF] text-[#1E5C3A] text-[14px] font-semibold px-2.5 py-0.5">{TAG_COURT[t]}</span>)}</p>
         </div>
         <dl className={`${CARTE} mt-5 grid grid-cols-3 num`}>
           {[["Calories", Math.round(v.kcal), "kcal"], ["Protéines", Math.round(v.p), "g"], ["Glucides", Math.round(v.g), "g"], ["Lipides", Math.round(v.l), "g"], ["Prix par part", euros(v.prix), ""], ["Temps", r.temps, "min"]].map(([k, val, u], i) => (
@@ -950,9 +1451,14 @@ function Fiche({ fiche, prefs, plan, favoris, basculerFavori, changer, placer, f
           <li className="py-3 text-[#5B6472]">Sel et poivre</li>
         </ul>
         <h2 className="mt-7 mb-3 text-[22px] font-extrabold tracking-tight">Préparation</h2>
+        {anglais && <p className="mb-4 rounded-2xl bg-[#DCE9F7] p-4 text-[15px] leading-relaxed">Les étapes viennent de l'API, en anglais. <a href={`https://translate.google.com/?sl=en&tl=fr&op=translate&text=${encodeURIComponent(r.etapes.join("\n").slice(0, 3000))}`} target="_blank" rel="noopener noreferrer" className="font-semibold underline text-[#003F87]">Les traduire en français</a></p>}
         {aAF && blocAF}
-        <ol className="space-y-4">{r.etapes.map((e, i) => <li key={i} className="flex gap-3"><span className="num h-8 w-8 shrink-0 rounded-full bg-[#1E5C3A] text-white font-bold flex items-center justify-center">{i + 1}</span><span className="pt-0.5 leading-relaxed">{e}</span></li>)}</ol>
+        <ol lang={r.langue} className="space-y-4">{r.etapes.map((e, i) => <li key={i} className="flex gap-3"><span className="num h-8 w-8 shrink-0 rounded-full bg-[#1E5C3A] text-white font-bold flex items-center justify-center">{i + 1}</span><span className="pt-0.5 leading-relaxed">{e}</span></li>)}</ol>
         {!aAF && blocAF}
+        {api && <div className="mt-6 text-[15px] text-[#5B6472] leading-relaxed">
+          <p>{r.lien ? <a href={r.lien} target="_blank" rel="noopener noreferrer" className="font-semibold underline text-[#1E5C3A]">Voir la recette d'origine</a> : "Recette importée"}. Portions, temps et prix sont estimés par LidlPlan, avec les produits Lidl les plus proches. En cas d'allergie, relis la recette d'origine.</p>
+          <details className="mt-3"><summary className="min-h-[44px] flex items-center font-semibold text-[#1E5C3A] cursor-pointer">Ingrédients d'origine</summary><ul lang={r.langue} className="mt-1 list-disc pl-5">{r.vo.map((x, i) => <li key={i}>{x}</li>)}</ul></details>
+        </div>}
         {r.mealdb && <p className="mt-6 text-[15px] text-[#5B6472]">Photo et idée du plat : <a href={`https://www.themealdb.com/meal/${r.mealdb}`} target="_blank" rel="noopener noreferrer" className="font-semibold underline text-[#1E5C3A]">TheMealDB</a>. Recette adaptée aux produits Lidl.</p>}
       </div>
       </div>
@@ -960,8 +1466,9 @@ function Fiche({ fiche, prefs, plan, favoris, basculerFavori, changer, placer, f
         {fiche.creneau != null ? (
           <div className="flex items-center gap-4"><p className="num shrink-0 leading-tight"><span className="block text-[13px] text-[#5B6472]">Semaine</span><b className="text-lg" aria-live="polite">{euros(total)}</b></p><button type="button" className={BTN} onClick={() => changer(fiche.creneau)}><RefreshCw size={19} aria-hidden="true" />Changer</button></div>
         ) : !compatible ? <p className="text-[15px] text-[#5B6472] text-center">Cette recette ne respecte plus tes préférences actuelles.</p>
+          : !cases.length ? <p className="text-[15px] text-[#5B6472] text-center">{matin ? "Active les petits-déjeuners dans Préférences, Budget & repas, pour planifier cette recette." : "Crée d'abord ton plan pour y placer cette recette."}</p>
           : choisir ? (
-            <div><p className="font-bold mb-2">À la place de quel repas ?</p><div className="max-h-[45vh] overflow-y-auto space-y-1.5 pr-1">{plan.map((id, s) => <button key={s} type="button" onClick={() => placer(s, r.id)} className="w-full min-h-[48px] text-left rounded-xl border border-[#E5E7EB] px-3 py-2 hover:bg-[#EDF5EF]"><b>{JOURS[s >> 1]} {s % 2 ? "soir" : "midi"}</b><span className="block text-[14px] text-[#5B6472] leading-snug">{R[id].nom}</span></button>)}</div></div>
+            <div><p className="font-bold mb-2">À la place de quel repas ?</p><div className="max-h-[45vh] overflow-y-auto space-y-1.5 pr-1">{cases.map((s) => <button key={s} type="button" onClick={() => placer(s, r.id)} className="w-full min-h-[48px] text-left rounded-xl border border-[#E5E7EB] px-3 py-2 hover:bg-[#EDF5EF]"><b>{nomCreneau(s)}</b><span className="block text-[14px] text-[#5B6472] leading-snug">{R[plan[s]].nom}</span></button>)}</div></div>
           ) : <button type="button" className={BTN} onClick={() => setChoisir(true)}><CalendarDays size={19} aria-hidden="true" />Mettre dans mon plan</button>}
       </div>
     </div>
@@ -1031,6 +1538,51 @@ function ListeCourses({ liste, coches, setCoches, setAchats, prefs, fermer, noti
   );
 }
 
+/* ── Import de recettes ──────────────────────────────────────────────────── */
+function ImportRecettes({ prefs, plan, importees, matinDepart, ajouter, retirer, ouvrir, fermer }) {
+  const [matin, setMatin] = useState(matinDepart);
+  const [texte, setTexte] = useState("");
+  const [charge, setCharge] = useState(false);
+  const [res, setRes] = useState(null); // { importees, secours, panne }
+  const tour = useRef(0);
+  const lancer = async (m, t) => {
+    const n = ++tour.current;
+    setCharge(true); setRes(null);
+    const x = await recipeService.chercher({ matin: m, texte: t, prefs, plan });
+    if (n !== tour.current) return; // une recherche plus récente a pris le relais
+    if (x.importees.length) ajouter(x.importees);
+    setRes(x); setCharge(false);
+  };
+  useEffect(() => { window.scrollTo(0, 0); lancer(matinDepart, ""); return () => { tour.current = -1; }; }, []);
+  const neuves = res ? res.importees.length : 0, ids = new Set(res ? res.importees.map((r) => r.id) : []);
+  const anciennes = importees.filter((r) => !ids.has(r.id));
+  const lignes = (l) => <div className="space-y-2.5">{l.map((r) => <LigneRecette key={r.id} v={adapter(r, prefs)} sur={estMatin(r) ? "Petit-déjeuner" : "Midi ou soir"} onClick={() => ouvrir({ id: r.id })} />)}</div>;
+  return (
+    <div className={COQUE}>
+      <header className="sticky top-0 z-10 bg-[#FAF9F6] border-b border-[#E5E7EB] px-4 pt-4 pb-3 flex items-center gap-3"><button type="button" onClick={fermer} aria-label="Retour au plan" className={ROND}><ChevronLeft size={22} aria-hidden="true" /></button><h1 className="text-[22px] font-extrabold tracking-tight leading-tight flex-1">Importer des recettes</h1></header>
+      <main className="px-4 pt-4 pb-16">
+        <div role="group" aria-label="Type de repas" className="grid grid-cols-2 gap-2">
+          {[[true, "Petit-déjeuner"], [false, "Midi ou soir"]].map(([m, nom]) => <button key={nom} type="button" aria-pressed={matin === m} onClick={() => { setMatin(m); setTexte(""); lancer(m, ""); }} className={`min-h-[48px] rounded-2xl border font-bold ${matin === m ? "bg-[#EDF5EF] border-[#1E5C3A] ring-1 ring-[#1E5C3A] text-[#1E5C3A]" : "bg-white border-[#D1D5DB]"}`}>{nom}</button>)}
+        </div>
+        <form className="mt-3" onSubmit={(e) => { e.preventDefault(); lancer(matin, texte); }}>
+          <label className="relative block"><span className="sr-only">Chercher un plat ou un ingrédient</span><Search size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#6B7280]" aria-hidden="true" />
+            <input id="recherche-import" type="search" enterKeyHint="search" value={texte} onChange={(e) => setTexte(e.target.value)} placeholder={matin ? "Ex. omelette, crêpes" : "Ex. curry, poulet, pâtes"} className="w-full h-[52px] rounded-2xl border border-[#C4C9D1] bg-white pl-12 pr-4 text-[16px] placeholder:text-[#6B7280]" /></label>
+          <button type="submit" disabled={charge} className={`${BTN} mt-3`}>{charge ? <><LoaderCircle size={19} className="tourne" aria-hidden="true" />Recherche en cours…</> : <><Download size={19} aria-hidden="true" />{texte.trim() ? "Chercher" : "En importer d'autres"}</>}</button>
+        </form>
+        <div aria-live="polite">
+          {charge && <p className="mt-4 text-[15px] text-[#5B6472]">On lit les recettes, on les convertit en produits Lidl et on écarte celles qui ne passent pas tes filtres.</p>}
+          {res && <p className="mt-5 text-[15px] leading-snug">{neuves > 0 ? <><b>{neuves} recette{neuves > 1 ? "s ajoutées" : " ajoutée"} à ton catalogue.</b> Touche-en une pour la mettre dans ton plan.</>
+            : res.panne ? <b>La source en ligne ne répond pas pour le moment.</b> : <b>Aucune nouvelle recette en ligne ne passe tes filtres.</b>}{!neuves && !res.secours.length && " Essaie un autre mot ou l'autre type de repas."}</p>}
+        </div>
+        {neuves > 0 && <div className="mt-3">{lignes(res.importees)}</div>}
+        {res && res.secours.length > 0 && <section className="mt-6"><h2 className="mb-2.5 text-[19px] font-extrabold tracking-tight">Aussi dans LidlPlan</h2>{lignes(res.secours)}</section>}
+        {anciennes.length > 0 && <section className="mt-7"><h2 className="mb-2.5 text-[19px] font-extrabold tracking-tight">Déjà importées</h2>
+          <ul className={`${CARTE} divide-y divide-[#E5E7EB]`}>{anciennes.map((r) => <li key={r.id} className="pl-4 pr-2 py-1.5 flex items-center gap-2"><button type="button" onClick={() => ouvrir({ id: r.id })} lang={r.langue} className="flex-1 min-w-0 min-h-[44px] text-left font-semibold leading-snug">{r.nom}</button>{plan.includes(r.id) ? <span className="px-2 text-[14px] text-[#5B6472]">Dans ton plan</span> : <button type="button" onClick={() => retirer(r.id)} aria-label={`Retirer ${r.nom}`} className="h-11 w-11 flex items-center justify-center text-[#5B6472]"><Trash2 size={19} aria-hidden="true" /></button>}</li>)}</ul></section>}
+      </main>
+    </div>
+  );
+}
+
 /* ── Onglets Préférences, Favoris, Compte ────────────────────────────────── */
 function OngletPrefs({ prefs, editer }) {
   return (
@@ -1057,19 +1609,20 @@ function Sources({ liste }) {
       {parts.length > 0 && <><p className="mt-1 mb-3 text-[#5B6472] leading-relaxed">Les prix de ta liste actuelle, par source :</p>
         <ul className={`${CARTE} divide-y divide-[#E5E7EB] px-4`}>{parts.map((x) => <li key={x.k} className="py-3 flex justify-between gap-4"><span className="leading-snug">{x.url ? <a href={x.url} target="_blank" rel="noopener noreferrer" className={lien}>{x.nom}</a> : x.nom}</span><b className="num whitespace-nowrap">{euros(x.prix)}</b></li>)}</ul></>}
       <p className="mt-3 text-[#5B6472] leading-relaxed">La date de chaque prix est dans la liste de courses. Les fruits et légumes au kilo sont calculés sur un poids moyen : leur prix change souvent.</p>
-      <p className="mt-3 text-[#5B6472] leading-relaxed">Calories et macros : table <a href="https://ciqual.anses.fr" target="_blank" rel="noopener noreferrer" className={lien}>Ciqual 2025 de l'Anses</a> pour les produits bruts, étiquettes de produits Lidl sur <a href="https://fr.openfoodfacts.org" target="_blank" rel="noopener noreferrer" className={lien}>Open Food Facts</a> pour le reste. Seules la sauce yaourt et les frites de patate douce sont estimées. En cas d'allergie, lis toujours l'emballage.</p>
+      <p className="mt-3 text-[#5B6472] leading-relaxed">Calories et macros : table <a href="https://ciqual.anses.fr" target="_blank" rel="noopener noreferrer" className={lien}>Ciqual 2025 de l'Anses</a> pour les produits bruts, étiquettes de produits Lidl sur <a href="https://fr.openfoodfacts.org" target="_blank" rel="noopener noreferrer" className={lien}>Open Food Facts</a> pour le reste. Sont estimés : {PRODUITS.filter((p) => p.nut === "estime").map((p) => p.nom.toLowerCase()).join(", ")}. En cas d'allergie, lis toujours l'emballage.</p>
     </>
   );
 }
 function OngletCompte({ prefs, plan, favoris, liste, effacer }) {
   const [sur, setSur] = useState(false);
-  const assiette = plan.length ? plan.reduce((s, id) => s + adapter(R[id], prefs).prix, 0) / plan.length : 0;
+  const repas = plan.filter(Boolean);
+  const assiette = repas.length ? repas.reduce((s, id) => s + adapter(R[id], prefs).prix, 0) / repas.length : 0;
   return (
     <div className="px-4 pt-6"><h1 className="text-[30px] font-extrabold tracking-tight">Compte</h1>
-      <dl className={`${CARTE} mt-5 divide-y divide-[#E5E7EB] px-4 num`}>{[["Magasin", prefs.enseigne === "lidlplus" ? "Lidl avec Lidl Plus" : "Lidl"], ["Foyer", `${prefs.personnes} personne${prefs.personnes > 1 ? "s" : ""}`], ["Courses de la semaine", euros(liste.total)], ["Assiette moyenne", euros(assiette)], ["Plats différents", new Set(plan).size], ["Favoris", favoris.length]].map(([k, v]) => <div key={k} className="py-3 flex justify-between gap-4"><dt className="text-[#5B6472]">{k}</dt><dd className="font-bold text-right">{v}</dd></div>)}</dl>
+      <dl className={`${CARTE} mt-5 divide-y divide-[#E5E7EB] px-4 num`}>{[["Magasin", prefs.enseigne === "lidlplus" ? "Lidl avec Lidl Plus" : "Lidl"], ["Foyer", `${prefs.personnes} personne${prefs.personnes > 1 ? "s" : ""}`], ["Courses de la semaine", euros(liste.total)], ["Assiette moyenne", euros(assiette)], ["Plats différents", new Set(repas).size], ["Favoris", favoris.length]].map(([k, v]) => <div key={k} className="py-3 flex justify-between gap-4"><dt className="text-[#5B6472]">{k}</dt><dd className="font-bold text-right">{v}</dd></div>)}</dl>
       <h2 className="mt-7 text-[19px] font-extrabold tracking-tight">Tes données</h2>
-      <p className="mt-1 mb-3 text-[#5B6472] leading-relaxed">Pas d'inscription : ton plan, ta liste et tes favoris restent dans ce navigateur, sur cet appareil.</p>
-      {sur ? <div className={`${CARTE} p-4`}><p className="font-bold mb-3">Effacer le plan, la liste et les favoris ?</p><div className="flex gap-2"><button type="button" onClick={() => setSur(false)} className="flex-1 min-h-[48px] rounded-2xl border border-[#D1D5DB] font-bold">Garder</button><button type="button" onClick={effacer} className="flex-1 min-h-[48px] rounded-2xl bg-[#B91C1C] text-white font-bold">Tout effacer</button></div></div>
+      <p className="mt-1 mb-3 text-[#5B6472] leading-relaxed">Pas d'inscription : ton plan, ta liste, tes favoris et tes recettes importées restent dans ce navigateur, sur cet appareil.</p>
+      {sur ? <div className={`${CARTE} p-4`}><p className="font-bold mb-3">Effacer le plan, la liste, les favoris et les recettes importées ?</p><div className="flex gap-2"><button type="button" onClick={() => setSur(false)} className="flex-1 min-h-[48px] rounded-2xl border border-[#D1D5DB] font-bold">Garder</button><button type="button" onClick={effacer} className="flex-1 min-h-[48px] rounded-2xl bg-[#B91C1C] text-white font-bold">Tout effacer</button></div></div>
         : <button type="button" onClick={() => setSur(true)} className="w-full min-h-[48px] rounded-2xl border border-[#D1D5DB] bg-white font-bold inline-flex items-center justify-center gap-2"><RotateCcw size={18} aria-hidden="true" />Repartir de zéro</button>}
       <Sources liste={liste} />
       <h2 className="mt-7 text-[19px] font-extrabold tracking-tight">À propos</h2>
@@ -1079,24 +1632,33 @@ function OngletCompte({ prefs, plan, favoris, liste, effacer }) {
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
-   4. APPLICATION — état global et navigation
+   5. APPLICATION — état global et navigation
    ════════════════════════════════════════════════════════════════════════════ */
 const CLE = "lidlplan-v1";
-const ETAT_VIDE = { phase: "onboarding", etape: 0, onglet: "plan", prefs: PREFS_DEFAUT, plan: [], coches: {}, achats: {}, favoris: [] };
+const ETAT_VIDE = { phase: "onboarding", etape: 0, onglet: "plan", prefs: PREFS_DEFAUT, plan: [], coches: {}, achats: {}, favoris: [], importees: [], annonce: false };
 function lireEtat(fourni) {
   let e = fourni && fourni.prefs ? fourni : null;
   if (!e) try { e = JSON.parse(localStorage.getItem(CLE)); } catch (_) { e = null; }
   if (!e || !e.prefs) return ETAT_VIDE;
   const s = { ...ETAT_VIDE, ...e, prefs: { ...PREFS_DEFAUT, ...e.prefs } };
+  // Les recettes importées rejoignent le catalogue avant toute vérification
+  s.importees = (Array.isArray(s.importees) ? s.importees : []).filter((r) => r && r.id && Array.isArray(r.ing) && r.ing.every(([id]) => P[id]));
+  chargerImportees(s.importees);
+  if (s.phase === "import") s.phase = "app";
+  // Plan d'avant les petits-déjeuners (14 cases) : on le garde tel quel et on propose les matins
+  if (s.plan.length === JOURS.length * 2) {
+    s.plan = JOURS.flatMap((_, j) => [null, s.plan[j * 2], s.plan[j * 2 + 1]]);
+    if (e.prefs.petitDej === undefined) { s.prefs.petitDej = false; s.annonce = true; }
+  }
   s.favoris = s.favoris.filter((id) => R[id]);
   // Un plan enregistré avec une ancienne base de recettes est refait
-  if (s.phase === "generation" || s.plan.some((id) => !R[id])) return { ...s, phase: "app", plan: genererPlan(s.prefs, s.achats, s.favoris), coches: {} };
+  if (s.phase === "generation" || s.plan.some((id) => id && !R[id]) || (s.plan.length && s.plan.length !== NB_CASES)) return { ...s, phase: "app", plan: genererPlan(s.prefs, s.achats, s.favoris), coches: {} };
   return s;
 }
 
 function LidlPlan({ etatInitial }) {
   const [depart] = useState(() => lireEtat(etatInitial));
-  const [phase, setPhase] = useState(depart.phase); // onboarding · generation · app · liste
+  const [phase, setPhase] = useState(depart.phase); // onboarding · generation · app · liste · import
   const [etape, setEtape] = useState(depart.etape);
   const [onglet, setOnglet] = useState(depart.onglet);
   const [prefs, setPrefs] = useState(depart.prefs);
@@ -1104,6 +1666,9 @@ function LidlPlan({ etatInitial }) {
   const [coches, setCoches] = useState(depart.coches);
   const [achats, setAchats] = useState(depart.achats);
   const [favoris, setFavoris] = useState(depart.favoris);
+  const [importees, setImportees] = useState(depart.importees);
+  const [annonce, setAnnonce] = useState(depart.annonce); // propose les matins aux anciens plans
+  const [filtre, setFiltre] = useState(null);
   const [fiche, setFiche] = useState(null);
   const [edition, setEdition] = useState(null); // { etape, prefs } pendant une modification
   const [toast, setToast] = useState(null);
@@ -1113,11 +1678,11 @@ function LidlPlan({ etatInitial }) {
   const liste = useMemo(() => construireListe(plan, prefs, achats), [plan, prefs, achats]);
 
   useEffect(() => {
-    const etat = { phase, etape, onglet, prefs, plan, coches, achats, favoris };
+    const etat = { phase, etape, onglet, prefs, plan, coches, achats, favoris, importees, annonce };
     try { localStorage.setItem(CLE, JSON.stringify(etat)); } catch (_) { /* stockage indisponible */ }
     const hot = window.claude && window.claude.hot;
     if (hot && hot.snapshot) hot.snapshot(() => etat);
-  }, [phase, etape, onglet, prefs, plan, coches, achats, favoris]);
+  }, [phase, etape, onglet, prefs, plan, coches, achats, favoris, importees, annonce]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 5000); return () => clearTimeout(t); }, [toast]);
 
   const generer = () => { setFiche(null); setEdition(null); setToast(null); setPhase("generation"); window.scrollTo(0, 0); };
@@ -1136,8 +1701,25 @@ function LidlPlan({ etatInitial }) {
     if (deja.has(o.id)) vus.current[creneau] = new Set([plan[creneau]]);
     remplacer(creneau, o.id);
   };
+  const activerMatin = () => {
+    const avant = { prefs, plan }, p = { ...prefs, petitDej: true }, nouveau = genererPlan(p, achats, favoris, plan);
+    const total = construireListe(nouveau, p, achats).total, trop = total - p.budget;
+    setPrefs(p); setPlan(nouveau); setAnnonce(false);
+    setToast({ texte: `Petits-déjeuners ajoutés : +${euros(total - liste.total)} sur la semaine${trop > 0.004 ? `, ${euros(trop)} au-dessus du budget` : ""}`, annuler: () => { setPrefs(avant.prefs); setPlan(avant.plan); setAnnonce(true); } });
+  };
+  // Le registre R et CATALOGUE sont mis à jour avant l'état, pour que l'affichage les trouve
+  const majImportees = (l) => { chargerImportees(l); setImportees(l); };
+  const ajouterImportees = (nouvelles) => {
+    const l = [...nouvelles, ...importees.filter((r) => !nouvelles.some((x) => x.id === r.id))];
+    majImportees(l.filter((r, i) => i < MAX_CATALOGUE || plan.includes(r.id) || favoris.includes(r.id)));
+  };
+  const retirerImportee = (id) => {
+    const avant = { importees, favoris };
+    majImportees(importees.filter((r) => r.id !== id)); setFavoris(favoris.filter((x) => x !== id));
+    setToast({ texte: "Recette retirée de ton catalogue.", annuler: () => { majImportees(avant.importees); setFavoris(avant.favoris); } });
+  };
   const basculerFavori = (id) => setFavoris((f) => bascule(f, id));
-  const effacer = () => { try { localStorage.removeItem(CLE); } catch (_) { /* rien */ } setPrefs(PREFS_DEFAUT); setPlan([]); setCoches({}); setAchats({}); setFavoris([]); setEtape(0); setPhase("onboarding"); setOnglet("plan"); };
+  const effacer = () => { try { localStorage.removeItem(CLE); } catch (_) { /* rien */ } setPrefs(PREFS_DEFAUT); setPlan([]); setCoches({}); setAchats({}); setFavoris([]); majImportees([]); setAnnonce(false); setFiltre(null); setEtape(0); setPhase("onboarding"); setOnglet("plan"); };
 
   let ecran;
   if (phase === "onboarding") {
@@ -1149,10 +1731,11 @@ function LidlPlan({ etatInitial }) {
     ecran = <EcranEtape etape={edition.etape} prefs={edition.prefs} maj={(x) => setEdition((e) => ({ ...e, prefs: { ...e.prefs, ...x } }))} onRetour={() => setEdition(null)} libelle={change ? "Enregistrer et refaire le plan" : "Terminé"}
       onSuite={() => { if (!change) return setEdition(null); setPrefs(edition.prefs); if (edition.etape.id === "magasin") setEdition(null); else generer(); }} />;
   } else if (phase === "liste") ecran = <ListeCourses {...{ liste, coches, setCoches, setAchats, prefs }} notifier={setToast} fermer={() => { setPhase("app"); setTimeout(() => window.scrollTo(0, defil.current), 0); }} />;
+  else if (phase === "import") ecran = <ImportRecettes {...{ prefs, plan, importees }} matinDepart={prefs.petitDej && filtre === 0} ajouter={ajouterImportees} retirer={retirerImportee} ouvrir={setFiche} fermer={() => { setPhase("app"); setTimeout(() => window.scrollTo(0, defil.current), 0); }} />;
   else ecran = (
     <div className={COQUE}>
       <main className="pb-28">
-        {onglet === "plan" && <OngletPlan {...{ prefs, plan, liste }} ouvrir={setFiche} voirListe={() => { defil.current = window.scrollY; setPhase("liste"); }} refaire={generer} versPrefs={() => allerA("prefs")} />}
+        {onglet === "plan" && <OngletPlan {...{ prefs, plan, liste, importees, filtre, setFiltre, annonce, activerMatin }} fermerAnnonce={() => setAnnonce(false)} importer={() => { defil.current = window.scrollY; setToast(null); setPhase("import"); }} ouvrir={setFiche} voirListe={() => { defil.current = window.scrollY; setPhase("liste"); }} refaire={generer} versPrefs={() => allerA("prefs")} />}
         {onglet === "prefs" && <OngletPrefs prefs={prefs} editer={(e) => setEdition({ etape: e, prefs })} />}
         {onglet === "favoris" && <OngletFavoris {...{ prefs, favoris }} ouvrir={setFiche} versPlan={() => allerA("plan")} />}
         {onglet === "compte" && <OngletCompte {...{ prefs, plan, favoris, liste, effacer }} />}
@@ -1167,7 +1750,7 @@ function LidlPlan({ etatInitial }) {
     <div className="lp bg-[#FAF9F6] min-h-[100dvh]">
       <style>{STYLES}</style>
       {ecran}
-      {fiche && phase === "app" && !edition && <Fiche {...{ fiche, prefs, plan, favoris, basculerFavori, changer }} total={liste.total} fermer={() => setFiche(null)} placer={(s, id) => { remplacer(s, id); setFiche(null); allerA("plan"); }} />}
+      {fiche && (phase === "app" || phase === "import") && !edition && <Fiche {...{ fiche, prefs, plan, favoris, basculerFavori, changer }} total={liste.total} fermer={() => setFiche(null)} placer={(s, id) => { remplacer(s, id); setFiche(null); setPhase("app"); allerA("plan"); }} />}
       <div aria-live="polite" className="fixed left-1/2 -translate-x-1/2 bottom-24 w-full max-w-md px-4 z-40 pointer-events-none">
         {toast && <div className="entree pointer-events-auto rounded-2xl bg-[#111827] text-white p-3.5 pl-4 flex items-center gap-3 text-[15px] leading-snug shadow-lg"><span className="flex-1">{toast.texte}</span>{toast.annuler && <button type="button" onClick={() => { toast.annuler(); setToast(null); }} className="min-h-[36px] px-2 font-bold text-[#FEF08A]">Annuler</button>}</div>}
       </div>
